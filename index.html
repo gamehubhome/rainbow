@@ -3739,6 +3739,27 @@
                     this.toggleDropdown();
                 });
 
+                // Fullscreen Toggle Button
+                this.fsBtnBg = this.add.rectangle(w - 162, 30, 44, 36, 0x1e160f, 0.78)
+                    .setStrokeStyle(2, 0xffd28e, 0.9).setInteractive({ useHandCursor: true });
+                this.fsBtnLabel = this.add.text(w - 162, 30, '⛶', {
+                    fontFamily: 'Georgia, serif', fontSize: '18px', fontStyle: 'bold', color: '#fff4d2'
+                }).setOrigin(0.5);
+                this.fsBtnBg.on('pointerdown', (p) => {
+                    if (p.event) p.event.stopPropagation();
+                    this.toggleFullscreen();
+                });
+                this.onFullscreenChange = () => {
+                    const isFs = !!document.fullscreenElement;
+                    if (this.fsBtnLabel) {
+                        this.fsBtnLabel.setText(isFs ? '✕' : '⛶');
+                    }
+                };
+                document.addEventListener('fullscreenchange', this.onFullscreenChange);
+                this.events.once('shutdown', () => {
+                    document.removeEventListener('fullscreenchange', this.onFullscreenChange);
+                });
+
                 // Dropdown Panel (6 items)
                 this.dropdownContainer = this.add.container(w - 190, 54).setVisible(false);
                 const panelBg = this.add.rectangle(90, 112, 180, 224, 0x1e160f, 0.92)
@@ -3806,6 +3827,17 @@
                 GameState.menuOpen = forceState !== undefined ? forceState : !GameState.menuOpen;
                 this.dropdownContainer.setVisible(GameState.menuOpen);
                 this.menuBtnLabel.setText(GameState.menuOpen ? 'MENU ▲' : 'MENU ▼');
+            }
+
+            toggleFullscreen() {
+                if (!document.fullscreenElement) {
+                    const el = document.documentElement;
+                    if (el.requestFullscreen) {
+                        el.requestFullscreen().catch(() => {});
+                    }
+                } else if (document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                }
             }
 
             createButton(x, y, radius, text, callback) {
@@ -3884,6 +3916,8 @@
                 this.btnSprint.circle.setPosition(w - 150, h - 65); this.btnSprint.label.setPosition(w - 150, h - 65);
                 this.menuBtnBg.setPosition(w - 72, 30);
                 this.menuBtnLabel.setPosition(w - 72, 30);
+                this.fsBtnBg.setPosition(w - 162, 30);
+                this.fsBtnLabel.setPosition(w - 162, 30);
                 this.dropdownContainer.setPosition(w - 190, 54);
                 this.toastText.setPosition(w / 2, 82);
             }
