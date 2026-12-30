@@ -1,0 +1,4100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Rainbow Maker — 3D Village Explorer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #1a2618;
+            font-family: 'Georgia', serif;
+        }
+        #three-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        #phaser-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: auto;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* ==========================================
+           ANIMATED SPLASH WELCOME SCREEN
+           ========================================== */
+        #splash-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: radial-gradient(circle at 50% 35%, #2b4728 0%, #162417 55%, #0c140d 100%);
+            color: #fff4d2;
+            text-align: center;
+            transition: opacity 0.8s ease, visibility 0.8s ease;
+            overflow: hidden;
+        }
+        #splash-screen.fade-out {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        .splash-sparkles {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .sparkle {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #ffe875;
+            box-shadow: 0 0 10px #ffd28e, 0 0 18px #ffaa33;
+            opacity: 0;
+            animation: floatSparkle 4s ease-in-out infinite;
+        }
+        @keyframes floatSparkle {
+            0% { transform: translateY(20px) scale(0.4); opacity: 0; }
+            30% { opacity: 0.9; }
+            70% { opacity: 0.7; }
+            100% { transform: translateY(-60px) scale(1.1); opacity: 0; }
+        }
+        .splash-card {
+            position: relative;
+            z-index: 2;
+            max-width: 460px;
+            width: 100%;
+            padding: 32px 24px 28px;
+            border-radius: 24px;
+            background: rgba(20, 30, 20, 0.72);
+            border: 2px solid rgba(255, 210, 142, 0.45);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), inset 0 0 30px rgba(255, 215, 130, 0.08);
+            backdrop-filter: blur(8px);
+            animation: cardEntrance 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        @keyframes cardEntrance {
+            from { opacity: 0; transform: translateY(24px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .splash-rainbow-wrap {
+            width: 180px;
+            height: 96px;
+            margin: 0 auto 14px;
+            animation: rainbowFloat 3.2s ease-in-out infinite;
+        }
+        @keyframes rainbowFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .rainbow-arc {
+            fill: none;
+            stroke-linecap: round;
+            stroke-dasharray: 260;
+            stroke-dashoffset: 260;
+            animation: drawArc 1.6s ease-out forwards;
+        }
+        @keyframes drawArc {
+            to { stroke-dashoffset: 0; }
+        }
+        .splash-title {
+            font-size: clamp(1.7rem, 5vw, 2.35rem);
+            font-weight: bold;
+            letter-spacing: 1.5px;
+            color: #fff4d2;
+            text-shadow: 0 3px 12px rgba(255, 190, 90, 0.45);
+            margin-bottom: 6px;
+        }
+        .splash-subtitle {
+            font-size: clamp(0.9rem, 2.8vw, 1.05rem);
+            color: #c8e6c9;
+            margin-bottom: 22px;
+            letter-spacing: 0.5px;
+        }
+        .splash-progress-track {
+            width: 100%;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 999px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 210, 142, 0.3);
+            margin-bottom: 12px;
+        }
+        .splash-progress-fill {
+            width: 0%;
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #007aff, #af52de);
+            transition: width 0.25s linear;
+        }
+        .splash-countdown {
+            font-size: 0.9rem;
+            color: #ffd28e;
+            margin-bottom: 20px;
+        }
+        .splash-btn {
+            display: inline-block;
+            padding: 12px 28px;
+            border-radius: 999px;
+            border: 2px solid #ffd28e;
+            background: linear-gradient(135deg, #3b6e28, #244718);
+            color: #fff4d2;
+            font-family: 'Georgia', serif;
+            font-size: 0.95rem;
+            font-weight: bold;
+            letter-spacing: 1px;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .splash-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(255, 210, 142, 0.3);
+        }
+        .splash-btn:active {
+            transform: scale(0.96);
+        }
+
+        /* ==========================================
+           POP-UP LEVELS MENU MODAL
+           ========================================== */
+        #levels-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(12, 18, 12, 0.72);
+            backdrop-filter: blur(6px);
+        }
+        #levels-modal.open {
+            display: flex;
+        }
+        .levels-card {
+            width: 100%;
+            max-width: 420px;
+            background: rgba(30, 22, 15, 0.95);
+            border: 2px solid #ffd28e;
+            border-radius: 20px;
+            padding: 22px 20px;
+            color: #fff4d2;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+            animation: cardEntrance 0.25s ease-out forwards;
+        }
+        .levels-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            border-bottom: 1px solid rgba(255, 210, 142, 0.25);
+            padding-bottom: 10px;
+        }
+        .levels-title {
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: #ffd28e;
+            letter-spacing: 0.8px;
+        }
+        .levels-close-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 210, 142, 0.45);
+            color: #fff4d2;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s ease, transform 0.15s ease;
+        }
+        .levels-close-btn:hover {
+            background: rgba(255, 210, 142, 0.22);
+            transform: scale(1.06);
+        }
+        .levels-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .level-item-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 210, 142, 0.4);
+            background: rgba(47, 34, 23, 0.92);
+            color: #fff4d2;
+            font-family: 'Georgia', serif;
+            font-size: 0.95rem;
+            cursor: pointer;
+            text-align: left;
+            transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+        }
+        .level-item-btn:hover:not(:disabled) {
+            background: rgba(74, 53, 35, 0.95);
+            border-color: #ffd28e;
+            transform: translateY(-1px);
+        }
+        .level-item-btn.active {
+            border-color: #ffd700;
+            background: rgba(65, 85, 40, 0.85);
+        }
+        .level-item-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            background: rgba(25, 20, 16, 0.75);
+            border-color: rgba(255, 210, 142, 0.18);
+        }
+        .level-item-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .level-item-name {
+            font-weight: bold;
+        }
+        .level-item-sub {
+            font-size: 0.78rem;
+            color: #d8f3dc;
+        }
+        .level-item-btn:disabled .level-item-sub {
+            color: #b5a898;
+        }
+        .level-badge {
+            font-size: 0.85rem;
+            font-weight: bold;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(0, 0, 0, 0.35);
+            white-space: nowrap;
+        }
+        .level-badge.unlocked {
+            color: #ffd28e;
+        }
+        .level-badge.completed {
+            color: #7bed9f;
+            border: 1px solid rgba(123, 237, 159, 0.4);
+        }
+        .level-badge.locked {
+            color: #ff7f7f;
+        }
+
+        /* ==========================================
+           RAINBOW RESTORED VICTORY BANNER MODAL
+           ========================================== */
+        #victory-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 1100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(12, 18, 12, 0.72);
+            backdrop-filter: blur(6px);
+        }
+        #victory-modal.open {
+            display: flex;
+        }
+        .victory-card {
+            width: 100%;
+            max-width: 440px;
+            background: linear-gradient(180deg, rgba(38, 28, 18, 0.97) 0%, rgba(24, 34, 22, 0.97) 100%);
+            border: 2px solid #ffd700;
+            border-radius: 22px;
+            padding: 28px 24px 24px;
+            color: #fff4d2;
+            text-align: center;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 36px rgba(255, 215, 0, 0.2);
+            animation: cardEntrance 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .victory-rainbow-bar {
+            width: 100%;
+            height: 8px;
+            border-radius: 999px;
+            margin-bottom: 18px;
+            background: linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #007aff, #5856d6, #af52de);
+            box-shadow: 0 0 14px rgba(255, 215, 0, 0.45);
+        }
+        .victory-title {
+            font-size: clamp(1.35rem, 4.5vw, 1.75rem);
+            font-weight: bold;
+            color: #ffd700;
+            text-shadow: 0 2px 10px rgba(255, 215, 0, 0.35);
+            margin-bottom: 10px;
+            line-height: 1.3;
+        }
+        .victory-subtitle {
+            font-size: 0.98rem;
+            color: #d8f3dc;
+            margin-bottom: 22px;
+            line-height: 1.45;
+        }
+        .victory-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: center;
+        }
+        .victory-next-btn {
+            padding: 12px 26px;
+            border-radius: 999px;
+            border: 2px solid #ffd700;
+            background: linear-gradient(135deg, #3b6e28, #244718);
+            color: #fff4d2;
+            font-family: 'Georgia', serif;
+            font-size: 1rem;
+            font-weight: bold;
+            letter-spacing: 0.6px;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+            transition: transform 0.16s ease, box-shadow 0.16s ease;
+        }
+        .victory-next-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 22px rgba(255, 215, 0, 0.3);
+        }
+        .victory-next-btn:active {
+            transform: scale(0.96);
+        }
+        .victory-stay-btn {
+            padding: 12px 20px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 210, 142, 0.5);
+            background: rgba(47, 34, 23, 0.9);
+            color: #fff4d2;
+            font-family: 'Georgia', serif;
+            font-size: 0.92rem;
+            cursor: pointer;
+            transition: background 0.15s ease, transform 0.15s ease;
+        }
+        .victory-stay-btn:hover {
+            background: rgba(74, 53, 35, 0.95);
+            transform: translateY(-1px);
+        }
+    </style>
+    <!-- Three.js r164 (ES Module via Import Map) -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.164.0/build/three.module.js"
+            }
+        }
+    </script>
+    <!-- Phaser 3.60.0 -->
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+</head>
+<body>
+    <!-- Animated Splash Welcome Screen (5-Second Auto Boot) -->
+    <div id="splash-screen">
+        <div class="splash-sparkles" id="splash-sparkles"></div>
+        <div class="splash-card">
+            <div class="splash-rainbow-wrap">
+                <svg viewBox="0 0 180 96" width="180" height="96" aria-hidden="true">
+                    <path class="rainbow-arc" style="animation-delay: 0.05s" d="M 15 88 A 75 75 0 0 1 165 88" stroke="#ff3b30" stroke-width="7" />
+                    <path class="rainbow-arc" style="animation-delay: 0.15s" d="M 23 88 A 67 67 0 0 1 157 88" stroke="#ff9500" stroke-width="7" />
+                    <path class="rainbow-arc" style="animation-delay: 0.25s" d="M 31 88 A 59 59 0 0 1 149 88" stroke="#ffcc00" stroke-width="7" />
+                    <path class="rainbow-arc" style="animation-delay: 0.35s" d="M 39 88 A 51 51 0 0 1 141 88" stroke="#34c759" stroke-width="7" />
+                    <path class="rainbow-arc" style="animation-delay: 0.45s" d="M 47 88 A 43 43 0 0 1 133 88" stroke="#007aff" stroke-width="7" />
+                    <path class="rainbow-arc" style="animation-delay: 0.55s" d="M 55 88 A 35 35 0 0 1 125 88" stroke="#af52de" stroke-width="7" />
+                </svg>
+            </div>
+            <h1 class="splash-title">RAINBOW MAKER</h1>
+            <p class="splash-subtitle">3D Village Explorer</p>
+            <div class="splash-progress-track">
+                <div class="splash-progress-fill" id="splash-progress-fill"></div>
+            </div>
+            <p class="splash-countdown" id="splash-countdown">Entering the village in 5s...</p>
+            <button class="splash-btn" id="splash-enter-btn" type="button">ENTER VILLAGE</button>
+        </div>
+    </div>
+
+    <!-- Pop-Up Levels Menu Modal -->
+    <div id="levels-modal" role="dialog" aria-modal="true" aria-labelledby="levels-modal-title">
+        <div class="levels-card">
+            <div class="levels-header">
+                <h2 class="levels-title" id="levels-modal-title">Select Level</h2>
+                <button class="levels-close-btn" id="levels-close-btn" type="button" aria-label="Close Levels Menu">✕</button>
+            </div>
+            <div class="levels-list" id="levels-list"></div>
+        </div>
+    </div>
+
+    <!-- Rainbow Restored Victory Banner Modal -->
+    <div id="victory-modal" role="dialog" aria-modal="true" aria-labelledby="victory-modal-title">
+        <div class="victory-card">
+            <div class="victory-rainbow-bar"></div>
+            <h2 class="victory-title" id="victory-modal-title">Congratulations! You have restored the rainbow!</h2>
+            <p class="victory-subtitle" id="victory-modal-sub">All rainbow gems have been returned to the treasure box.</p>
+            <div class="victory-actions">
+                <button class="victory-next-btn" id="victory-next-btn" type="button">Next Level ▸</button>
+                <button class="victory-stay-btn" id="victory-stay-btn" type="button">Keep Exploring</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="three-container"></div>
+    <div id="phaser-container"></div>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        /**
+         * Rainbow Maker - Modular Framework (Three.js r164)
+         * Modules:
+         *  0. SplashScreen: Animated welcome overlay with 5-second auto-boot
+         *  1. GameState & AutoSaveSystem: Shared reactive state & localStorage persistence
+         *  2. SpatialRegistry: Zero-overlap placement system for cottages, trees & props
+         *  3. TerrainSystem: Rolling Fairy Village hills & winding dirt path (Level 1)
+         *  4. VillageBuilder: Micro-detail Fairy Village 3D scene (Level 1)
+         *  5. Level2Builder: Tree Top Forest Village, jumpable canopy platforms & huts (Level 2)
+         *  6. Level3Builder: Old Middle-Ages Town Market, cobblestone square, stalls & walls (Level 3)
+         *  7. Level4Builder: Royal Castle Gardens, hedge maze, castle, ponds & 17 gems (Level 4)
+         *  8. Level5Builder: Enchanted Candy Kingdom, lollipops, gingerbread, bouncy marshmallows & licorice maze (Level 5)
+         *  9. PlayerController: Skipping girl 3D character & 3rd-person 360° camera
+         * 10. RainbowQuestSystem: Rainbow gems, treasure box & rainbow arch
+         * 11. CritterAndNPCSystem: Villagers, birds, butterflies, ladybugs, monkeys, parrots, foxes, horses, swans & candy critters
+         * 12. LevelManager, LevelsModal & VictoryModal: Seamless switching between Levels 1-5 with unlock progression
+         * 13. HUDScene (Phaser 3): Responsive touch controls, Dropdown Menu & HUD
+         */
+
+        // ==========================================
+        // 0. ANIMATED SPLASH SCREEN (5-SECOND AUTO BOOT)
+        // ==========================================
+        const SplashScreen = {
+            dismissed: false,
+            timerId: null,
+
+            init() {
+                const splashEl = document.getElementById('splash-screen');
+                const sparklesEl = document.getElementById('splash-sparkles');
+                const progressEl = document.getElementById('splash-progress-fill');
+                const countdownEl = document.getElementById('splash-countdown');
+                const enterBtn = document.getElementById('splash-enter-btn');
+
+                for (let i = 0; i < 24; i++) {
+                    const s = document.createElement('div');
+                    s.className = 'sparkle';
+                    s.style.left = `${Math.random() * 100}%`;
+                    s.style.top = `${20 + Math.random() * 75}%`;
+                    s.style.animationDelay = `${Math.random() * 3.5}s`;
+                    s.style.animationDuration = `${3 + Math.random() * 2.5}s`;
+                    sparklesEl.appendChild(s);
+                }
+
+                const totalMs = 5000;
+                const startTime = performance.now();
+
+                const tick = () => {
+                    if (this.dismissed) return;
+                    const elapsed = performance.now() - startTime;
+                    const pct = Math.min(100, (elapsed / totalMs) * 100);
+                    const remaining = Math.max(0, Math.ceil((totalMs - elapsed) / 1000));
+
+                    progressEl.style.width = `${pct}%`;
+                    countdownEl.textContent = remaining > 0
+                        ? `Entering the village in ${remaining}s...`
+                        : 'Welcome to Rainbow Maker!';
+
+                    if (elapsed >= totalMs) {
+                        this.dismiss(splashEl);
+                    } else {
+                        this.timerId = requestAnimationFrame(tick);
+                    }
+                };
+
+                this.timerId = requestAnimationFrame(tick);
+
+                enterBtn.addEventListener('click', () => {
+                    AudioSystem.unlock();
+                    this.dismiss(splashEl);
+                });
+            },
+
+            dismiss(splashEl) {
+                if (this.dismissed) return;
+                this.dismissed = true;
+                if (this.timerId) cancelAnimationFrame(this.timerId);
+                splashEl.classList.add('fade-out');
+            }
+        };
+
+        // ==========================================
+        // 1. SHARED GAME STATE & AUTO-SAVE SYSTEM
+        // ==========================================
+        const GameState = {
+            currentLevel: 1,
+            completedLevels: [],
+            moveX: 0,
+            moveY: 0,
+            yaw: 0,
+            pitch: 0.25,
+            sensitivity: 0.65,
+            isSprinting: false,
+            jumpRequested: false,
+            lanternOn: true,
+            musicOn: true,
+            timeOfDay: 'golden',
+            collectedColors: [],
+            totalGems: 7,
+            rainbowComplete: false,
+            toastMessage: '',
+            menuOpen: false,
+            levelsModalOpen: false,
+            victoryModalOpen: false
+        };
+
+        const AutoSaveSystem = {
+            STORAGE_KEY: 'rainbow_maker_autosave_v1',
+
+            save() {
+                try {
+                    const data = {
+                        currentLevel: GameState.currentLevel,
+                        completedLevels: GameState.completedLevels,
+                        collectedColors: GameState.collectedColors,
+                        rainbowComplete: GameState.rainbowComplete,
+                        timeOfDay: GameState.timeOfDay,
+                        musicOn: GameState.musicOn,
+                        lanternOn: GameState.lanternOn,
+                        sensitivity: GameState.sensitivity,
+                        playerPos: PlayerController.group ? {
+                            x: PlayerController.position.x,
+                            y: PlayerController.position.y,
+                            z: PlayerController.position.z
+                        } : null
+                    };
+                    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(data));
+                } catch (e) {
+                    // Ignore storage quota or private mode errors
+                }
+            },
+
+            load() {
+                try {
+                    const raw = localStorage.getItem(this.STORAGE_KEY);
+                    if (!raw) return null;
+                    return JSON.parse(raw);
+                } catch (e) {
+                    return null;
+                }
+            },
+
+            clear() {
+                try {
+                    localStorage.removeItem(this.STORAGE_KEY);
+                } catch (e) {
+                    // Ignore
+                }
+            }
+        };
+
+        // ==========================================
+        // 1B. AUDIO SYSTEM (HAPPY TUNE & COLLECTOR SOUNDS)
+        // ==========================================
+        const AudioSystem = {
+            ctx: null,
+            isUnlocked: false,
+            melodyTimer: null,
+            noteIndex: 0,
+            melody: [
+                523.25, 587.33, 659.25, 783.99,  659.25, 587.33, 523.25, 392.00,
+                440.00, 523.25, 587.33, 659.25,  587.33, 523.25, 440.00, 392.00,
+                523.25, 587.33, 659.25, 783.99,  880.00, 783.99, 659.25, 523.25,
+                587.33, 659.25, 783.99, 587.33,  523.25, 440.00, 523.25, 523.25,
+                783.99, 880.00, 1046.50, 880.00, 783.99, 659.25, 587.33, 523.25,
+                440.00, 523.25, 659.25, 783.99,  659.25, 587.33, 523.25, 392.00,
+                783.99, 880.00, 1046.50, 880.00, 783.99, 659.25, 783.99, 880.00,
+                659.25, 587.33, 523.25, 392.00,  440.00, 587.33, 523.25, 523.25
+            ],
+
+            unlock() {
+                if (this.isUnlocked) return;
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                this.ctx = new AudioCtx();
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+                this.isUnlocked = true;
+                this.startMelody();
+            },
+
+            playTone(freq, duration, type = 'triangle', volume = 0.08, delay = 0) {
+                if (!this.ctx || (!GameState.musicOn && type === 'triangle')) return;
+                const now = this.ctx.currentTime + delay;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.exponentialRampToValueAtTime(volume, now + 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + duration + 0.02);
+            },
+
+            startMelody() {
+                if (this.melodyTimer) return;
+                this.melodyTimer = setInterval(() => {
+                    if (!GameState.musicOn || !this.ctx) return;
+                    const freq = this.melody[this.noteIndex % this.melody.length];
+                    this.playTone(freq, 0.36, 'triangle', 0.055);
+                    if (this.noteIndex % 4 === 0) {
+                        this.playTone(freq * 0.5, 0.7, 'sine', 0.04);
+                    }
+                    this.noteIndex++;
+                }, 380);
+            },
+
+            playCollectSound(gemIndex) {
+                if (!this.ctx) return;
+                const base = 523.25 + gemIndex * 55;
+                this.playTone(base, 0.18, 'sine', 0.14, 0);
+                this.playTone(base * 1.25, 0.22, 'sine', 0.14, 0.08);
+                this.playTone(base * 1.5, 0.35, 'sine', 0.16, 0.16);
+            },
+
+            playBounceSound() {
+                if (!this.ctx) return;
+                this.playTone(330, 0.12, 'sine', 0.14, 0);
+                this.playTone(523.25, 0.18, 'sine', 0.14, 0.06);
+                this.playTone(783.99, 0.22, 'sine', 0.12, 0.12);
+            },
+
+            playRainbowCompleteSound() {
+                if (!this.ctx) return;
+                const fanfare = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+                fanfare.forEach((f, i) => {
+                    this.playTone(f, 0.5, 'triangle', 0.15, i * 0.11);
+                });
+            }
+        };
+
+        const RAINBOW_COLORS = [
+            { name: 'Red', hex: 0xff3b30 },
+            { name: 'Orange', hex: 0xff9500 },
+            { name: 'Yellow', hex: 0xffcc00 },
+            { name: 'Green', hex: 0x34c759 },
+            { name: 'Blue', hex: 0x007aff },
+            { name: 'Indigo', hex: 0x5856d6 },
+            { name: 'Violet', hex: 0xaf52de }
+        ];
+
+        // ==========================================
+        // 2. SPATIAL REGISTRY & COLLISION SYSTEM
+        // ==========================================
+        const CollisionSystem = {
+            obbs: [],
+            cylinders: [],
+            meshes: [],
+            raycaster: new THREE.Raycaster(),
+
+            clear() {
+                this.obbs = [];
+                this.cylinders = [];
+                this.meshes = [];
+            },
+
+            addOBB(x, z, halfW, halfD, rotY = 0, minY = -50, maxY = 50) {
+                this.obbs.push({ x, z, halfW, halfD, rotY, minY, maxY });
+            },
+
+            addCylinder(x, z, radius, minY = -50, maxY = 50) {
+                this.cylinders.push({ x, z, radius, minY, maxY });
+            },
+
+            addMesh(mesh) {
+                this.meshes.push(mesh);
+            },
+
+            resolvePlayer(pos, playerRadius = 0.55) {
+                const py = pos.y;
+                for (const c of this.cylinders) {
+                    if (py + 1.8 < c.minY || py > c.maxY) continue;
+                    const dx = pos.x - c.x;
+                    const dz = pos.z - c.z;
+                    const distSq = dx * dx + dz * dz;
+                    const minDist = c.radius + playerRadius;
+                    if (distSq < minDist * minDist) {
+                        const dist = Math.sqrt(distSq) || 0.001;
+                        const push = (minDist - dist) / dist;
+                        pos.x += dx * push;
+                        pos.z += dz * push;
+                    }
+                }
+
+                for (const b of this.obbs) {
+                    if (py + 1.8 < b.minY || py > b.maxY) continue;
+                    const cos = Math.cos(-b.rotY);
+                    const sin = Math.sin(-b.rotY);
+                    const dx = pos.x - b.x;
+                    const dz = pos.z - b.z;
+                    const lx = dx * cos - dz * sin;
+                    const lz = dx * sin + dz * cos;
+
+                    const cx = Math.max(-b.halfW, Math.min(b.halfW, lx));
+                    const cz = Math.max(-b.halfD, Math.min(b.halfD, lz));
+
+                    const distX = lx - cx;
+                    const distZ = lz - cz;
+                    const distSq = distX * distX + distZ * distZ;
+
+                    if (distSq < playerRadius * playerRadius) {
+                        let pushLX = 0, pushLZ = 0;
+                        if (distSq > 0.00001) {
+                            const dist = Math.sqrt(distSq);
+                            const overlap = playerRadius - dist;
+                            pushLX = (distX / dist) * overlap;
+                            pushLZ = (distZ / dist) * overlap;
+                        } else {
+                            const ox = b.halfW - Math.abs(lx);
+                            const oz = b.halfD - Math.abs(lz);
+                            if (ox < oz) {
+                                pushLX = (lx >= 0 ? 1 : -1) * (ox + playerRadius);
+                            } else {
+                                pushLZ = (lz >= 0 ? 1 : -1) * (oz + playerRadius);
+                            }
+                        }
+                        const wCos = Math.cos(b.rotY);
+                        const wSin = Math.sin(b.rotY);
+                        pos.x += pushLX * wCos - pushLZ * wSin;
+                        pos.z += pushLX * wSin + pushLZ * wCos;
+                    }
+                }
+            },
+
+            constrainCamera(targetPos, desiredCamPos) {
+                if (this.meshes.length === 0) return desiredCamPos;
+                const dir = new THREE.Vector3().subVectors(desiredCamPos, targetPos);
+                const maxDist = dir.length();
+                if (maxDist < 0.01) return desiredCamPos;
+                dir.normalize();
+
+                this.raycaster.set(targetPos, dir);
+                this.raycaster.far = maxDist;
+                const hits = this.raycaster.intersectObjects(this.meshes, false);
+                if (hits.length > 0) {
+                    const safeDist = Math.max(1.2, hits[0].distance - 0.35);
+                    return targetPos.clone().addScaledVector(dir, safeDist);
+                }
+                return desiredCamPos;
+            }
+        };
+
+        const SpatialRegistry = {
+            items: [],
+            clear() {
+                this.items = [];
+            },
+            canPlace(x, z, radius) {
+                for (const item of this.items) {
+                    const dx = x - item.x;
+                    const dz = z - item.z;
+                    const minDist = radius + item.radius;
+                    if (dx * dx + dz * dz < minDist * minDist) {
+                        return false;
+                    }
+                }
+                return true;
+            },
+            register(x, z, radius) {
+                this.items.push({ x, z, radius });
+            }
+        };
+
+        // ==========================================
+        // 3. TERRAIN SYSTEM (LEVEL 1 — EXACT FAIRY VILLAGE 3D)
+        // ==========================================
+        const TerrainSystem = {
+            worldSize: 70,
+            getHeight(x, z) {
+                if (GameState.currentLevel === 2) {
+                    return -18;
+                }
+                if (GameState.currentLevel === 3 || GameState.currentLevel === 4 || GameState.currentLevel === 5) {
+                    return 0;
+                }
+                const dist = Math.hypot(x, z);
+                const bowl = Math.min(1, Math.max(0, (dist - 10) / 26));
+                const hills = Math.sin(x * 0.09) * Math.cos(z * 0.08) * 3.2
+                    + Math.sin(x * 0.04 - z * 0.05) * 4.5;
+                const backSlope = z < -12 ? (-z - 12) * 0.14 : 0;
+                return (hills * bowl) + backSlope;
+            },
+            build(parent) {
+                const terrainGeo = new THREE.PlaneGeometry(140, 140, 110, 110);
+                terrainGeo.rotateX(-Math.PI / 2);
+                const posAttr = terrainGeo.attributes.position;
+                const colors = [];
+                const grassA = new THREE.Color(0x52822f);
+                const grassB = new THREE.Color(0x76a342);
+                const pathCol = new THREE.Color(0xc29e6f);
+                const pathEdge = new THREE.Color(0x8e724a);
+
+                for (let i = 0; i < posAttr.count; i++) {
+                    const x = posAttr.getX(i);
+                    const z = posAttr.getZ(i);
+                    posAttr.setY(i, this.getHeight(x, z));
+
+                    const centerX = Math.sin(z * 0.14) * 2.6 + (z > 0 ? -0.4 * z * 0.12 : 0.25 * z * 0.1);
+                    const dPath = Math.abs(x - centerX);
+                    const c = grassA.clone().lerp(grassB, (Math.sin(x * 0.22 + z * 0.18) + 1) * 0.5);
+                    if (dPath < 2.9 && z > -42 && z < 26) {
+                        const t = 1 - Math.min(1, dPath / 2.9);
+                        c.lerp(dPath > 1.7 ? pathEdge : pathCol, t * 0.92);
+                    }
+                    colors.push(c.r, c.g, c.b);
+                }
+                terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+                terrainGeo.computeVertexNormals();
+
+                const terrain = new THREE.Mesh(
+                    terrainGeo,
+                    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02 })
+                );
+                terrain.receiveShadow = true;
+                parent.add(terrain);
+            }
+        };
+
+        // ==========================================
+        // 4. VILLAGE BUILDER (LEVEL 1 — EXACT FAIRY VILLAGE 3D)
+        // ==========================================
+        const VillageBuilder = {
+            animatedObjects: [],
+            fireflies: [],
+            smokePuffs: [],
+            matStone: null,
+            matStoneDark: null,
+            matWood: null,
+            matMossRoof: null,
+            matGlowWin: null,
+            matBrass: null,
+
+            initMaterials() {
+                this.matStone = new THREE.MeshStandardMaterial({ color: 0xa69d8f, roughness: 0.9 });
+                this.matStoneDark = new THREE.MeshStandardMaterial({ color: 0x7b7468, roughness: 0.94 });
+                this.matWood = new THREE.MeshStandardMaterial({ color: 0x5c3c22, roughness: 0.88 });
+                this.matMossRoof = new THREE.MeshStandardMaterial({ color: 0x5f8f2e, roughness: 0.95 });
+                this.matGlowWin = new THREE.MeshStandardMaterial({ color: 0xffe494, emissive: 0xffa629, emissiveIntensity: 1.5 });
+                this.matBrass = new THREE.MeshStandardMaterial({ color: 0xe6b83e, metalness: 0.8, roughness: 0.25 });
+            },
+
+            buildAll(parent) {
+                this.animatedObjects = [];
+                this.fireflies = [];
+                this.smokePuffs = [];
+                this.initMaterials();
+
+                // Exact cottage layout matching Fairy Village 3D
+                this.createCottage(parent, -8.8, 7.6, Math.PI * 0.27, 1.05, 0x3b7a47);  // Foreground left green-door cottage
+                this.createCottage(parent, 9.2, -1.8, -Math.PI * 0.32, 0.98, 0x3b7a47); // Right green-door cottage
+                this.createCottage(parent, -2.2, -10.5, Math.PI * 0.14, 0.85, 0x7d4c2c);// Mid-back brown-door cottage
+                this.createCottage(parent, 5.2, -20.5, -Math.PI * 0.1, 0.78, 0x3b7a47); // Far-back center cottage
+                this.createCottage(parent, -19.5, -9.5, Math.PI * 0.36, 0.88, 0x6b4226);// Upper-left hillside cottage
+
+                // Three additional spaced-out cottages around the village
+                this.createCottage(parent, 18.5, -15.0, -Math.PI * 0.42, 0.9, 0x7d4c2c); // Far-right hillside cottage
+                this.createCottage(parent, -15.5, -24.5, Math.PI * 0.22, 0.84, 0x3b7a47); // Far-left back cottage
+                this.createCottage(parent, 16.0, 12.5, -Math.PI * 0.62, 0.92, 0x6b4226);  // Lower-right meadow cottage
+
+                // Main winding stone path through the village center
+                this.createStonePath(parent, [
+                    [-1.2, 16.5],
+                    [-0.4, 11.5],
+                    [0.8, 6.8],
+                    [2.4, 2.2],
+                    [1.6, -2.5],
+                    [0.2, -7.8],
+                    [2.6, -13.5],
+                    [4.8, -17.8]
+                ], 1.3);
+
+                // Branch paths leading to the cottages
+                this.createStonePath(parent, [[-0.4, 11.5], [-4.5, 9.8], [-6.8, 8.6]], 1.25);
+                this.createStonePath(parent, [[2.4, 2.2], [5.8, 0.5], [7.8, -0.8]], 1.25);
+                this.createStonePath(parent, [[2.4, 2.2], [7.5, 6.0], [13.2, 10.5]], 1.35);
+
+                // Hero mushroom clusters matching Fairy Village 3D
+                this.createMushroom(parent, -5.4, -0.8, 1.55, 0xc83e2b);
+                this.createMushroom(parent, -7.8, -1.6, 0.85, 0x8b4494);
+                this.createMushroom(parent, -3.6, 1.2, 0.95, 0xd96b1f);
+                this.createMushroom(parent, 14.0, 2.2, 1.65, 0xc83e2b);
+                this.createMushroom(parent, 12.2, 3.8, 0.78, 0x76429e);
+                this.createMushroom(parent, 17.2, 0.2, 0.95, 0xc83e2b);
+                this.createMushroom(parent, 7.5, -10.0, 1.05, 0x7b42a8);
+                this.createMushroom(parent, 2.5, -18.5, 1.25, 0xc83e2b);
+
+                // Framing gnarled oak trees
+                this.createOakTree(parent, -16.5, 1.5, 1.45);
+                this.createOakTree(parent, 17.5, 7.5, 1.55);
+                this.createOakTree(parent, -10.5, -15.5, 1.35);
+                this.createOakTree(parent, 10.5, -16.5, 1.3);
+                this.createOakTree(parent, -26, -18, 1.5);
+                this.createOakTree(parent, 24, -14, 1.4);
+
+                // Wooden fences
+                this.createFenceRow(parent, -10.5, 11.8, -5.8, 13.0, 4);
+                this.createFenceRow(parent, -2.8, 8.2, -1.6, 4.2, 4);
+                this.createFenceRow(parent, 4.8, 0.8, 5.8, -3.5, 4);
+                this.createFenceRow(parent, 7.8, 4.5, 12.2, 4.8, 4);
+
+                // Foreground framing daisies
+                this.createDaisy(parent, -9.5, 14.5, 0.9, 0xf06292);
+                this.createDaisy(parent, -11.2, 13.8, 0.65, 0x9575cd);
+                this.createDaisy(parent, -6.8, 15.2, 0.55, 0xba68c8);
+                this.createDaisy(parent, 6.6, 14.8, 0.85, 0xf59e0b);
+                this.createDaisy(parent, 8.5, 13.6, 0.72, 0xf48fb1);
+                this.createDaisy(parent, 10.0, 14.6, 0.62, 0x9575cd);
+
+                // Friendly gnomes
+                this.createGnome(parent, 4.8, 7.6, 0x8d4a2d, 0x7650a3, 2.5);
+                this.createGnome(parent, 7.6, 6.4, 0x3b729c, 0xc84b31, -0.8);
+
+                // Floating golden fireflies
+                this.buildFireflies(parent);
+            },
+
+            createCottage(parent, x, z, rotY, scale, doorHex) {
+                const g = new THREE.Group();
+                const y = TerrainSystem.getHeight(x, z);
+                g.position.set(x, y, z);
+                g.rotation.y = rotY;
+                g.scale.setScalar(scale);
+
+                // Moss-covered rounded turf roof (trimmed flush with walls)
+                const roof = new THREE.Mesh(
+                    new THREE.SphereGeometry(3.1, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
+                    this.matMossRoof
+                );
+                roof.scale.set(1.0, 0.72, 0.68);
+                roof.position.set(0, 1.85, 0.3);
+                roof.castShadow = true;
+                roof.receiveShadow = true;
+                g.add(roof);
+
+                // Tiny roof blossoms
+                const roofCols = [0xff85a1, 0xffe066, 0xc3b1e1, 0xffffff];
+                for (let i = 0; i < 20; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    const r = 0.7 + Math.random() * 2.0;
+                    const b = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.11, 6, 6),
+                        new THREE.MeshStandardMaterial({ color: roofCols[i % roofCols.length], roughness: 0.6 })
+                    );
+                    b.position.set(
+                        Math.cos(a) * r,
+                        1.9 + Math.sqrt(Math.max(0.15, 1 - (r / 3.1) ** 2)) * 2.2,
+                        0.3 + Math.sin(a) * r * 0.68
+                    );
+                    g.add(b);
+                }
+
+                // Stone body wall
+                const body = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.4, 4.2), this.matStone);
+                body.position.set(0, 1.2, 0.3);
+                body.castShadow = true;
+                body.receiveShadow = true;
+                g.add(body);
+
+                CollisionSystem.addOBB(x, z, 3.1 * scale, 2.1 * scale, rotY, y - 1, y + 4.5 * scale);
+                CollisionSystem.addMesh(body);
+                CollisionSystem.addMesh(roof);
+
+                // Individual protruding stone bricks along facade
+                for (let i = 0; i < 26; i++) {
+                    const bx = (Math.random() - 0.5) * 5.6;
+                    const by = 0.25 + Math.random() * 1.9;
+                    if (Math.abs(bx) < 1.3 && by < 1.9) continue;
+                    const brick = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.4 + Math.random() * 0.25, 0.22, 0.14),
+                        i % 2 === 0 ? this.matStoneDark : this.matStone
+                    );
+                    brick.position.set(bx, by, 2.42);
+                    g.add(brick);
+                }
+
+                // Curved timber eave over front
+                const eave = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.2, 8, 22, Math.PI), this.matWood);
+                eave.position.set(0, 1.25, 2.38);
+                eave.castShadow = true;
+                g.add(eave);
+
+                // Doorframe, round door & brass handle
+                const doorFrame = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.12, 8, 24), this.matWood);
+                doorFrame.position.set(0, 1.12, 2.44);
+                g.add(doorFrame);
+
+                const doorGeo = new THREE.CylinderGeometry(1.02, 1.02, 0.2, 24);
+                doorGeo.rotateX(Math.PI / 2);
+                const door = new THREE.Mesh(doorGeo, new THREE.MeshStandardMaterial({ color: doorHex, roughness: 0.62 }));
+                door.position.set(0, 1.12, 2.4);
+                g.add(door);
+
+                const handle = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), this.matBrass);
+                handle.position.set(0.48, 1.1, 2.54);
+                g.add(handle);
+
+                // Stone steps
+                const step = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.22, 0.9), this.matStoneDark);
+                step.position.set(0, 0.11, 2.85);
+                step.receiveShadow = true;
+                g.add(step);
+
+                // Glowing round windows with mullions
+                const winGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.18, 18);
+                winGeo.rotateX(Math.PI / 2);
+                [-1.95, 1.95].forEach(wx => {
+                    const win = new THREE.Mesh(winGeo, this.matGlowWin);
+                    win.position.set(wx, 1.35, 2.4);
+                    g.add(win);
+                    const wf = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.06, 6, 16), this.matWood);
+                    wf.position.set(wx, 1.35, 2.46);
+                    g.add(wf);
+                    const barH = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.06, 0.08), this.matWood);
+                    barH.position.set(wx, 1.35, 2.48);
+                    g.add(barH);
+                    const barV = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.92, 0.08), this.matWood);
+                    barV.position.set(wx, 1.35, 2.48);
+                    g.add(barV);
+                });
+
+                // Hanging porch lantern
+                const lantern = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.11, 0.09, 0.24, 6),
+                    new THREE.MeshBasicMaterial({ color: 0xffd766 })
+                );
+                lantern.position.set(-1.18, 1.95, 2.65);
+                g.add(lantern);
+
+                // Stacked cobblestone chimney & smoke puffs
+                const chim = new THREE.Mesh(new THREE.BoxGeometry(0.92, 2.6, 0.92), this.matStoneDark);
+                chim.position.set(-2.1, 3.6, 0.5);
+                chim.castShadow = true;
+                g.add(chim);
+
+                const chimRim = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.24, 1.16), this.matStone);
+                chimRim.position.set(-2.1, 4.92, 0.5);
+                g.add(chimRim);
+
+                const worldChim = new THREE.Vector3(-2.1, 5.15, 0.5).multiplyScalar(scale).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY).add(g.position);
+                for (let s = 0; s < 5; s++) {
+                    const puff = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.28 + s * 0.08, 8, 8),
+                        new THREE.MeshBasicMaterial({ color: 0xf2f5ee, transparent: true, opacity: 0.45 })
+                    );
+                    puff.position.copy(worldChim);
+                    puff.userData = { ox: worldChim.x, oy: worldChim.y, oz: worldChim.z, phase: s * 0.7 + Math.random() };
+                    parent.add(puff);
+                    this.smokePuffs.push(puff);
+                }
+
+                // Wooden barrels beside cottage
+                [2.85, 3.4].forEach((bx, idx) => {
+                    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.35, 0.75, 10), this.matWood);
+                    barrel.position.set(bx, 0.38, 1.85 + idx * 0.55);
+                    barrel.castShadow = true;
+                    g.add(barrel);
+                });
+
+                parent.add(g);
+            },
+
+            createStonePath(parent, points, spacing = 1.35) {
+                const matPathStone = new THREE.MeshStandardMaterial({
+                    color: 0xb0a798,
+                    roughness: 0.92,
+                    metalness: 0.04,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -1,
+                    polygonOffsetUnits: -1
+                });
+
+                const curve = new THREE.CatmullRomCurve3(
+                    points.map(([px, pz]) => new THREE.Vector3(px, 0, pz))
+                );
+                const count = Math.floor(curve.getLength() / spacing);
+                for (let i = 0; i <= count; i++) {
+                    const t = i / count;
+                    const pt = curve.getPoint(t);
+                    const sx = pt.x + (Math.random() - 0.5) * 0.28;
+                    const sz = pt.z + (Math.random() - 0.5) * 0.28;
+                    const sy = TerrainSystem.getHeight(sx, sz);
+
+                    const radius = 0.42 + Math.random() * 0.24;
+                    const stoneHeight = 0.14;
+                    const stone = new THREE.Mesh(
+                        new THREE.CylinderGeometry(radius, radius * 1.08, stoneHeight, 7),
+                        i % 2 === 0 ? matPathStone : this.matStoneDark
+                    );
+                    stone.position.set(sx, sy + 0.075, sz);
+                    stone.rotation.y = Math.random() * Math.PI * 2;
+                    stone.scale.set(1.0 + (Math.random() - 0.5) * 0.3, 1, 0.85 + Math.random() * 0.3);
+                    stone.receiveShadow = true;
+                    stone.castShadow = true;
+                    parent.add(stone);
+                }
+            },
+
+            createMushroom(parent, x, z, scale, colorHex) {
+                const g = new THREE.Group();
+                const baseY = TerrainSystem.getHeight(x, z);
+                g.position.set(x, baseY, z);
+                g.scale.setScalar(scale);
+
+                const stemMat = new THREE.MeshStandardMaterial({ color: 0xf2e4cc, roughness: 0.74 });
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.62, 3.1, 14), stemMat);
+                stem.position.y = 1.55;
+                stem.castShadow = true;
+                g.add(stem);
+
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.09, 8, 16), stemMat);
+                ring.rotation.x = Math.PI / 2;
+                ring.position.y = 2.35;
+                g.add(ring);
+
+                const cap = new THREE.Mesh(
+                    new THREE.SphereGeometry(2.05, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.52),
+                    new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.45, emissive: colorHex, emissiveIntensity: 0.08 })
+                );
+                cap.position.y = 2.95;
+                cap.scale.set(1, 0.66, 1);
+                cap.castShadow = true;
+                g.add(cap);
+
+                const spotMat = new THREE.MeshStandardMaterial({ color: 0xfff8eb, roughness: 0.55 });
+                for (let i = 0; i < 14; i++) {
+                    const phi = (i / 14) * Math.PI * 2 + Math.random() * 0.25;
+                    const theta = 0.3 + (i % 3) * 0.36;
+                    const sx = Math.sin(theta) * Math.cos(phi) * 2.02;
+                    const sy = Math.cos(theta) * 2.02 * 0.66 + 2.95;
+                    const sz = Math.sin(theta) * Math.sin(phi) * 2.02;
+                    const spot = new THREE.Mesh(new THREE.SphereGeometry(0.16 + (i % 2) * 0.07, 8, 8), spotMat);
+                    spot.scale.set(1, 0.3, 1);
+                    spot.position.set(sx, sy, sz);
+                    spot.lookAt(sx * 2, sy + 2, sz * 2);
+                    g.add(spot);
+                }
+
+                CollisionSystem.addCylinder(x, z, 0.62 * scale, baseY - 1, baseY + 3.1 * scale);
+                CollisionSystem.addMesh(stem);
+                CollisionSystem.addMesh(cap);
+                parent.add(g);
+            },
+
+            createOakTree(parent, x, z, scale) {
+                const g = new THREE.Group();
+                const baseY = TerrainSystem.getHeight(x, z);
+                g.position.set(x, baseY, z);
+                g.scale.setScalar(scale);
+
+                const bark = new THREE.MeshStandardMaterial({ color: 0x523721, roughness: 0.96 });
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.92, 6.2, 10), bark);
+                trunk.position.y = 3.1;
+                trunk.castShadow = true;
+                g.add(trunk);
+
+                for (let r = 0; r < 5; r++) {
+                    const a = (r / 5) * Math.PI * 2;
+                    const root = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.34, 2.2, 6), bark);
+                    root.position.set(Math.cos(a) * 0.9, 0.45, Math.sin(a) * 0.9);
+                    root.rotation.z = -Math.cos(a) * 0.72;
+                    root.rotation.x = Math.sin(a) * 0.72;
+                    g.add(root);
+                }
+
+                const leafCols = [0x2e5e22, 0x3f782b, 0x528f34];
+                const puffs = [
+                    [0, 7.2, 0, 2.9], [-2.2, 6.2, 1.0, 2.1], [2.3, 6.3, -0.8, 2.2],
+                    [0.4, 6.6, 2.0, 1.9], [-0.5, 8.6, -0.4, 1.9]
+                ];
+                puffs.forEach(([ox, oy, oz, rad], idx) => {
+                    const c = new THREE.Mesh(
+                        new THREE.DodecahedronGeometry(rad, 1),
+                        new THREE.MeshStandardMaterial({ color: leafCols[idx % leafCols.length], roughness: 0.88 })
+                    );
+                    c.position.set(ox, oy, oz);
+                    c.castShadow = true;
+                    g.add(c);
+                });
+
+                CollisionSystem.addCylinder(x, z, 0.9 * scale, baseY - 1, baseY + 6.2 * scale);
+                CollisionSystem.addMesh(trunk);
+                this.animatedObjects.push({ mesh: g, phase: Math.random() * Math.PI * 2, speed: 0.9 });
+                parent.add(g);
+            },
+
+            createFenceRow(parent, x1, z1, x2, z2, posts = 4) {
+                const dx = x2 - x1, dz = z2 - z1;
+                const len = Math.hypot(dx, dz);
+                const ang = Math.atan2(dx, dz);
+                for (let i = 0; i < posts; i++) {
+                    const t = i / (posts - 1);
+                    const px = x1 + dx * t, pz = z1 + dz * t;
+                    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.0, 0.14), this.matWood);
+                    post.position.set(px, TerrainSystem.getHeight(px, pz) + 0.5, pz);
+                    post.castShadow = true;
+                    parent.add(post);
+                }
+                [0.38, 0.76].forEach(h => {
+                    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, len), this.matWood);
+                    const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
+                    rail.position.set(mx, TerrainSystem.getHeight(mx, mz) + h, mz);
+                    rail.rotation.y = ang;
+                    parent.add(rail);
+                });
+            },
+
+            createDaisy(parent, x, z, scale, hex) {
+                const g = new THREE.Group();
+                g.position.set(x, TerrainSystem.getHeight(x, z), z);
+                g.scale.setScalar(scale);
+                const stem = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.08, 0.12, 2.2, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x3b7a2a, roughness: 0.8 })
+                );
+                stem.position.y = 1.1;
+                g.add(stem);
+
+                const head = new THREE.Group();
+                head.position.y = 2.2;
+                head.rotation.x = 0.55;
+                head.add(new THREE.Mesh(
+                    new THREE.SphereGeometry(0.38, 10, 10),
+                    new THREE.MeshStandardMaterial({ color: 0xffc833, roughness: 0.5 })
+                ));
+                const pMat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.45 });
+                for (let i = 0; i < 8; i++) {
+                    const a = (i / 8) * Math.PI * 2;
+                    const p = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 8), pMat);
+                    p.scale.set(0.55, 1.4, 0.2);
+                    p.position.set(Math.cos(a) * 0.65, Math.sin(a) * 0.65, 0);
+                    p.rotation.z = a - Math.PI / 2;
+                    head.add(p);
+                }
+                g.add(head);
+                this.animatedObjects.push({ mesh: g, phase: Math.random() * Math.PI * 2, speed: 0.9 });
+                parent.add(g);
+            },
+
+            createGnome(parent, x, z, coatHex, hatHex, rotY) {
+                const g = new THREE.Group();
+                g.position.set(x, TerrainSystem.getHeight(x, z), z);
+                g.rotation.y = rotY;
+                const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.65, 10), new THREE.MeshStandardMaterial({ color: coatHex, roughness: 0.8 }));
+                body.position.y = 0.42;
+                body.castShadow = true;
+                g.add(body);
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), new THREE.MeshStandardMaterial({ color: 0xffd5b8 }));
+                head.position.y = 0.9;
+                g.add(head);
+                const hat = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.52, 10), new THREE.MeshStandardMaterial({ color: hatHex, roughness: 0.75 }));
+                hat.position.y = 1.25;
+                g.add(hat);
+                parent.add(g);
+            },
+
+            buildFireflies(parent) {
+                const geo = new THREE.SphereGeometry(0.065, 6, 6);
+                const mat = new THREE.MeshBasicMaterial({ color: 0xffe875 });
+                for (let i = 0; i < 65; i++) {
+                    const f = new THREE.Mesh(geo, mat);
+                    const fx = (Math.random() - 0.5) * 44;
+                    const fz = (Math.random() - 0.5) * 36;
+                    const fy = GameState.currentLevel === 2
+                        ? (8 + Math.random() * 8)
+                        : (TerrainSystem.getHeight(fx, fz) + 1.2 + Math.random() * 4.5);
+                    f.position.set(fx, fy, fz);
+                    f.userData = { baseY: fy, phase: Math.random() * Math.PI * 2, speed: 0.9 + Math.random() * 1.1 };
+                    this.fireflies.push(f);
+                    parent.add(f);
+                }
+            },
+
+            update(elapsed) {
+                for (const obj of this.animatedObjects) {
+                    obj.mesh.rotation.z = Math.sin(elapsed * obj.speed + obj.phase) * 0.025;
+                }
+                for (const f of this.fireflies) {
+                    f.position.y = f.userData.baseY + Math.sin(elapsed * f.userData.speed + f.userData.phase) * 0.45;
+                }
+                for (const p of this.smokePuffs) {
+                    const cycle = (elapsed * 0.45 + p.userData.phase) % 3.2;
+                    p.position.y = p.userData.oy + cycle * 1.2;
+                    p.position.x = p.userData.ox + Math.sin(elapsed * 0.8 + p.userData.phase) * 0.3;
+                    p.scale.setScalar(0.8 + cycle * 0.45);
+                    p.material.opacity = Math.max(0, 0.48 - cycle * 0.15);
+                }
+            }
+        };
+
+        // ==========================================
+        // 5. LEVEL 2 BUILDER (TREE TOP FOREST VILLAGE)
+        // ==========================================
+        const Level2Builder = {
+            platforms: [],
+            treeTops: [
+                { x: 0, z: 0, y: 12, radius: 7.5, hasHut: false },
+                { x: 0, z: 15, y: 9, radius: 5.5, hasHut: true },
+                { x: -12, z: 10, y: 10, radius: 5.0, hasHut: true },
+                { x: 12, z: 9, y: 10.5, radius: 5.0, hasHut: false },
+                { x: -16, z: -3, y: 11.5, radius: 5.2, hasHut: false },
+                { x: 15, z: -4, y: 11.5, radius: 5.2, hasHut: true },
+                { x: -10, z: -16, y: 13, radius: 5.0, hasHut: true },
+                { x: 10, z: -15, y: 13.5, radius: 5.0, hasHut: false },
+                { x: 0, z: -24, y: 14.5, radius: 5.5, hasHut: false }
+            ],
+
+            buildAll(parent) {
+                this.platforms = [];
+
+                const floorGeo = new THREE.PlaneGeometry(260, 260, 20, 20);
+                floorGeo.rotateX(-Math.PI / 2);
+                const floor = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ color: 0x1e3816, roughness: 0.95 }));
+                floor.position.y = -18;
+                floor.receiveShadow = true;
+                parent.add(floor);
+
+                for (let i = 0; i < 36; i++) {
+                    const angle = (i / 36) * Math.PI * 2;
+                    const dist = 32 + Math.random() * 50;
+                    const tx = Math.cos(angle) * dist;
+                    const tz = Math.sin(angle) * dist;
+                    const trunk = new THREE.Mesh(
+                        new THREE.CylinderGeometry(1.4, 2.2, 34, 8),
+                        new THREE.MeshStandardMaterial({ color: 0x422d1b, roughness: 0.95 })
+                    );
+                    trunk.position.set(tx, -1, tz);
+                    parent.add(trunk);
+
+                    const crown = new THREE.Mesh(
+                        new THREE.DodecahedronGeometry(6.5, 1),
+                        new THREE.MeshStandardMaterial({ color: 0x264d1a, roughness: 0.9 })
+                    );
+                    crown.position.set(tx, 16, tz);
+                    parent.add(crown);
+                }
+
+                for (const t of this.treeTops) {
+                    this.createGiantTreePlatform(parent, t.x, t.z, t.y, t.radius, t.hasHut);
+                }
+
+                const bridges = [
+                    { x: 0, z: 8, y: 10.5, r: 2.3 },
+                    { x: -6.5, z: 12.5, y: 9.5, r: 2.2 },
+                    { x: 6.5, z: 12, y: 9.8, r: 2.2 },
+                    { x: -14, z: 3.5, y: 10.8, r: 2.3 },
+                    { x: 13.5, z: 2.5, y: 11.0, r: 2.3 },
+                    { x: -13, z: -9.5, y: 12.2, r: 2.3 },
+                    { x: 12.5, z: -9.5, y: 12.5, r: 2.3 },
+                    { x: -5, z: -20, y: 13.8, r: 2.3 },
+                    { x: 5, z: -20, y: 14.0, r: 2.3 }
+                ];
+                for (const b of bridges) {
+                    this.createBranchStep(parent, b.x, b.z, b.y, b.r);
+                }
+
+                VillageBuilder.buildFireflies(parent);
+            },
+
+            createGiantTreePlatform(parent, x, z, y, radius, hasHut) {
+                const trunkHeight = y + 18;
+                const trunk = new THREE.Mesh(
+                    new THREE.CylinderGeometry(radius * 0.32, radius * 0.48, trunkHeight, 12),
+                    new THREE.MeshStandardMaterial({ color: 0x523620, roughness: 0.95 })
+                );
+                trunk.position.set(x, y - trunkHeight / 2 - 0.5, z);
+                trunk.castShadow = true;
+                trunk.receiveShadow = true;
+                parent.add(trunk);
+
+                const canopy = new THREE.Mesh(
+                    new THREE.CylinderGeometry(radius, radius * 0.85, 2.2, 16),
+                    new THREE.MeshStandardMaterial({ color: 0x356922, roughness: 0.85 })
+                );
+                canopy.position.set(x, y - 1.1, z);
+                canopy.receiveShadow = true;
+                parent.add(canopy);
+
+                const deck = new THREE.Mesh(
+                    new THREE.CylinderGeometry(radius * 0.88, radius * 0.88, 0.35, 16),
+                    new THREE.MeshStandardMaterial({ color: 0x8c5e35, roughness: 0.8 })
+                );
+                deck.position.set(x, y - 0.17, z);
+                deck.receiveShadow = true;
+                parent.add(deck);
+
+                this.platforms.push({ x, z, y, radius: radius * 0.92 });
+
+                if (hasHut) {
+                    const hutX = x - radius * 0.35;
+                    const hutZ = z - radius * 0.25;
+                    const hut = new THREE.Group();
+                    hut.position.set(hutX, y, hutZ);
+
+                    const walls = new THREE.Mesh(
+                        new THREE.BoxGeometry(2.4, 2.0, 2.2),
+                        new THREE.MeshStandardMaterial({ color: 0xa67649, roughness: 0.85 })
+                    );
+                    walls.position.y = 1.0;
+                    walls.castShadow = true;
+                    hut.add(walls);
+
+                    const roof = new THREE.Mesh(
+                        new THREE.ConeGeometry(2.1, 1.5, 4),
+                        new THREE.MeshStandardMaterial({ color: 0x2d5e24, roughness: 0.9 })
+                    );
+                    roof.position.y = 2.75;
+                    roof.rotation.y = Math.PI / 4;
+                    roof.castShadow = true;
+                    hut.add(roof);
+
+                    CollisionSystem.addOBB(hutX, hutZ, 1.2, 1.1, 0, y, y + 3.5);
+                    CollisionSystem.addMesh(walls);
+                    CollisionSystem.addMesh(roof);
+                    parent.add(hut);
+                }
+            },
+
+            createBranchStep(parent, x, z, y, radius) {
+                const step = new THREE.Mesh(
+                    new THREE.CylinderGeometry(radius, radius * 0.85, 0.5, 12),
+                    new THREE.MeshStandardMaterial({ color: 0x7d532d, roughness: 0.85 })
+                );
+                step.position.set(x, y - 0.25, z);
+                step.receiveShadow = true;
+                step.castShadow = true;
+                parent.add(step);
+
+                this.platforms.push({ x, z, y, radius });
+            },
+
+            getSupportHeight(x, z, currentY) {
+                let bestY = -18;
+                for (const p of this.platforms) {
+                    const dx = x - p.x;
+                    const dz = z - p.z;
+                    const tolRadius = p.radius + 0.65;
+                    if (dx * dx + dz * dz <= tolRadius * tolRadius) {
+                        if (p.y <= currentY + 1.85 && p.y > bestY) {
+                            bestY = p.y;
+                        }
+                    }
+                }
+                return bestY;
+            }
+        };
+
+        // ==========================================
+        // 6. LEVEL 3 BUILDER (OLD MIDDLE-AGES TOWN MARKET)
+        // ==========================================
+        const Level3Builder = {
+            buildAll(parent) {
+                const groundGeo = new THREE.PlaneGeometry(240, 240, 60, 60);
+                groundGeo.rotateX(-Math.PI / 2);
+                const pos = groundGeo.attributes.position;
+                const colors = [];
+                const cobble1 = new THREE.Color(0x7c766d);
+                const cobble2 = new THREE.Color(0x635e56);
+                const dirtCol = new THREE.Color(0x6b563c);
+
+                for (let i = 0; i < pos.count; i++) {
+                    const x = pos.getX(i);
+                    const z = pos.getZ(i);
+                    const dist = Math.sqrt(x * x + z * z);
+                    let c = cobble1.clone().lerp(cobble2, ((Math.sin(x * 1.5) * Math.cos(z * 1.5)) + 1) * 0.5);
+                    if (dist > 34) {
+                        c.lerp(dirtCol, Math.min(1, (dist - 34) / 14));
+                    }
+                    colors.push(c.r, c.g, c.b);
+                }
+                groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+                groundGeo.computeVertexNormals();
+
+                const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({
+                    vertexColors: true, roughness: 0.9, metalness: 0.05
+                }));
+                ground.receiveShadow = true;
+                parent.add(ground);
+
+                this.buildTownWalls(parent);
+
+                const houses = [
+                    [-24, 18, Math.PI * 0.25, 1.1],
+                    [24, 18, -Math.PI * 0.25, 1.05],
+                    [-26, -4, Math.PI * 0.5, 1.15],
+                    [26, -4, -Math.PI * 0.5, 1.1],
+                    [-22, -24, Math.PI * 0.75, 1.0],
+                    [22, -24, -Math.PI * 0.75, 1.1],
+                    [0, -32, 0, 1.2]
+                ];
+                houses.forEach(([x, z, rotY, scale]) => {
+                    this.createMedievalHouse(parent, x, z, rotY, scale);
+                });
+
+                const stalls = [
+                    { x: -11, z: 10, rotY: 0.3, color: 0xc0392b },
+                    { x: 11, z: 10, rotY: -0.3, color: 0x2980b9 },
+                    { x: -13, z: -2, rotY: Math.PI / 2, color: 0xd4ac0d },
+                    { x: 13, z: -2, rotY: -Math.PI / 2, color: 0x27ae60 },
+                    { x: -11, z: -14, rotY: -0.4, color: 0x8e44ad },
+                    { x: 11, z: -14, rotY: 0.4, color: 0xd35400 },
+                    { x: -18, z: 22, rotY: 0.1, color: 0xc0392b },
+                    { x: 18, z: 22, rotY: -0.1, color: 0x2980b9 },
+                    { x: -5, z: 24, rotY: 0.05, color: 0x16a085 },
+                    { x: 5, z: 24, rotY: -0.05, color: 0xe67e22 },
+                    { x: -19, z: 6, rotY: Math.PI / 2.2, color: 0x9b59b6 },
+                    { x: 19, z: 6, rotY: -Math.PI / 2.2, color: 0x2ecc71 },
+                    { x: -18, z: -12, rotY: 0.7, color: 0xe74c3c },
+                    { x: 18, z: -12, rotY: -0.7, color: 0x3498db }
+                ];
+                stalls.forEach(s => {
+                    this.createMarketStall(parent, s.x, s.z, s.rotY, s.color);
+                });
+
+                this.createWoodenCart(parent, -6, 20, 0.4);
+                this.createWoodenCart(parent, 7, -21, -0.6);
+                this.createWoodenCart(parent, -20, -16, 1.1);
+                this.createWoodenCart(parent, 20, 14, -1.2);
+                this.createWoodenCart(parent, 0, -18, 0.1);
+
+                this.createBarrelCluster(parent, -16, 6);
+                this.createBarrelCluster(parent, 16, -8);
+                this.createBarrelCluster(parent, 5, 14);
+                this.createBarrelCluster(parent, -8, -6);
+                this.createBarrelCluster(parent, 9, 4);
+                this.createBarrelCluster(parent, -28, 12);
+                this.createBarrelCluster(parent, 28, -12);
+
+                this.createCrateStack(parent, -14, 15);
+                this.createCrateStack(parent, 14, 15);
+                this.createCrateStack(parent, -15, -20);
+                this.createCrateStack(parent, 15, -20);
+                this.createCrateStack(parent, -30, -28);
+                this.createCrateStack(parent, 30, 28);
+
+                this.createHayBale(parent, -34, 20);
+                this.createHayBale(parent, 34, -20);
+                this.createHayBale(parent, -26, -34);
+                this.createHayBale(parent, 26, 34);
+
+                const torchSpots = [
+                    [-7, 7], [7, 7], [-7, -7], [7, -7],
+                    [-16, 15], [16, 15], [-16, -18], [16, -18]
+                ];
+                torchSpots.forEach(([tx, tz]) => this.createTorchPost(parent, tx, tz));
+
+                VillageBuilder.buildFireflies(parent);
+            },
+
+            buildTownWalls(parent) {
+                const wallMat = new THREE.MeshStandardMaterial({ color: 0x6b675f, roughness: 0.92 });
+                const roofMat = new THREE.MeshStandardMaterial({ color: 0x5c2c22, roughness: 0.85 });
+                const wallDist = 42;
+
+                const wallConfigs = [
+                    { x: 0, z: -wallDist, w: wallDist * 2, d: 2.5 },
+                    { x: 0, z: wallDist, w: wallDist * 2, d: 2.5 },
+                    { x: -wallDist, z: 0, w: 2.5, d: wallDist * 2 },
+                    { x: wallDist, z: 0, w: 2.5, d: wallDist * 2 }
+                ];
+                wallConfigs.forEach(cfg => {
+                    const wall = new THREE.Mesh(new THREE.BoxGeometry(cfg.w, 6.5, cfg.d), wallMat);
+                    wall.position.set(cfg.x, 3.25, cfg.z);
+                    wall.castShadow = true;
+                    wall.receiveShadow = true;
+                    CollisionSystem.addOBB(cfg.x, cfg.z, cfg.w / 2, cfg.d / 2, 0, 0, 6.5);
+                    CollisionSystem.addMesh(wall);
+                    parent.add(wall);
+                });
+
+                const corners = [
+                    [-wallDist, -wallDist], [wallDist, -wallDist],
+                    [-wallDist, wallDist], [wallDist, wallDist]
+                ];
+                corners.forEach(([cx, cz]) => {
+                    const tower = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 4.0, 12, 10), wallMat);
+                    tower.position.set(cx, 6, cz);
+                    tower.castShadow = true;
+                    CollisionSystem.addCylinder(cx, cz, 4.0, 0, 12);
+                    CollisionSystem.addMesh(tower);
+                    parent.add(tower);
+
+                    const spire = new THREE.Mesh(new THREE.ConeGeometry(4.2, 4.5, 10), roofMat);
+                    spire.position.set(cx, 14.2, cz);
+                    spire.castShadow = true;
+                    CollisionSystem.addMesh(spire);
+                    parent.add(spire);
+                });
+            },
+
+            createMedievalHouse(parent, x, z, rotY, scale) {
+                const group = new THREE.Group();
+                group.position.set(x, 0, z);
+                group.rotation.y = rotY;
+                group.scale.setScalar(scale);
+
+                const stoneBase = new THREE.Mesh(
+                    new THREE.BoxGeometry(6.2, 2.6, 5.2),
+                    new THREE.MeshStandardMaterial({ color: 0x7a756c, roughness: 0.9 })
+                );
+                stoneBase.position.y = 1.3;
+                stoneBase.castShadow = true;
+                stoneBase.receiveShadow = true;
+                group.add(stoneBase);
+
+                const upperFloor = new THREE.Mesh(
+                    new THREE.BoxGeometry(6.6, 2.8, 5.6),
+                    new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.85 })
+                );
+                upperFloor.position.y = 4.0;
+                upperFloor.castShadow = true;
+                group.add(upperFloor);
+
+                const woodMat = new THREE.MeshStandardMaterial({ color: 0x422b18, roughness: 0.9 });
+                [-3.2, 0, 3.2].forEach(bx => {
+                    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.8, 5.7), woodMat);
+                    beam.position.set(bx, 4.0, 0);
+                    group.add(beam);
+                });
+
+                const roof = new THREE.Mesh(
+                    new THREE.ConeGeometry(5.2, 3.6, 4),
+                    new THREE.MeshStandardMaterial({ color: 0x6e3124, roughness: 0.85 })
+                );
+                roof.position.y = 7.2;
+                roof.rotation.y = Math.PI / 4;
+                roof.castShadow = true;
+                group.add(roof);
+
+                CollisionSystem.addOBB(x, z, 3.1 * scale, 2.6 * scale, rotY, 0, 8 * scale);
+                CollisionSystem.addMesh(stoneBase);
+                CollisionSystem.addMesh(upperFloor);
+                CollisionSystem.addMesh(roof);
+
+                const winMat = new THREE.MeshStandardMaterial({ color: 0xffd27d, emissive: 0xff9922, emissiveIntensity: 1.2 });
+                [-1.6, 1.6].forEach(wx => {
+                    const win = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.2), winMat);
+                    win.position.set(wx, 4.0, 2.82);
+                    group.add(win);
+                });
+
+                parent.add(group);
+            },
+
+            createMarketStall(parent, x, z, rotY, awningColor) {
+                const group = new THREE.Group();
+                group.position.set(x, 0, z);
+                group.rotation.y = rotY;
+
+                const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 });
+
+                const counter = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.0, 1.6), woodMat);
+                counter.position.y = 0.5;
+                counter.castShadow = true;
+                counter.receiveShadow = true;
+                group.add(counter);
+
+                [[-1.6, -0.7], [1.6, -0.7], [-1.6, 0.7], [1.6, 0.7]].forEach(([px, pz]) => {
+                    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.8, 6), woodMat);
+                    post.position.set(px, 1.4, pz);
+                    post.castShadow = true;
+                    group.add(post);
+                });
+
+                const awning = new THREE.Mesh(
+                    new THREE.BoxGeometry(4.0, 0.15, 2.2),
+                    new THREE.MeshStandardMaterial({ color: awningColor, roughness: 0.7 })
+                );
+                awning.position.set(0, 2.85, 0);
+                awning.rotation.x = 0.15;
+                awning.castShadow = true;
+                group.add(awning);
+
+                CollisionSystem.addOBB(x, z, 1.8, 0.8, rotY, 0, 3.0);
+                CollisionSystem.addMesh(counter);
+                CollisionSystem.addMesh(awning);
+                parent.add(group);
+            },
+
+            createWoodenCart(parent, x, z, rotY) {
+                const group = new THREE.Group();
+                group.position.set(x, 0, z);
+                group.rotation.y = rotY;
+
+                const woodMat = new THREE.MeshStandardMaterial({ color: 0x704927, roughness: 0.9 });
+                const bed = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 1.4), woodMat);
+                bed.position.y = 0.8;
+                bed.castShadow = true;
+                group.add(bed);
+
+                const wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.15, 12);
+                wheelGeo.rotateX(Math.PI / 2);
+                [[-0.8, 0.8], [0.8, 0.8], [-0.8, -0.8], [0.8, -0.8]].forEach(([wx, wz]) => {
+                    const wheel = new THREE.Mesh(wheelGeo, woodMat);
+                    wheel.position.set(wx, 0.55, wz);
+                    wheel.castShadow = true;
+                    group.add(wheel);
+                });
+                CollisionSystem.addOBB(x, z, 1.1, 0.7, rotY, 0, 1.5);
+                CollisionSystem.addMesh(bed);
+                parent.add(group);
+            },
+
+            createBarrelCluster(parent, x, z) {
+                const barrelMat = new THREE.MeshStandardMaterial({ color: 0x7c4d26, roughness: 0.85 });
+                [[0, 0], [0.9, 0.3], [0.3, 0.9]].forEach(([bx, bz]) => {
+                    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.42, 1.0, 10), barrelMat);
+                    barrel.position.set(x + bx, 0.5, z + bz);
+                    barrel.castShadow = true;
+                    CollisionSystem.addCylinder(x + bx, z + bz, 0.42, 0, 1.0);
+                    CollisionSystem.addMesh(barrel);
+                    parent.add(barrel);
+                });
+            },
+
+            createCrateStack(parent, x, z) {
+                const crateMat = new THREE.MeshStandardMaterial({ color: 0x9c6b3b, roughness: 0.9 });
+                const c1 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), crateMat);
+                c1.position.set(x, 0.55, z);
+                c1.castShadow = true;
+                c1.receiveShadow = true;
+                CollisionSystem.addOBB(x, z, 0.55, 0.55, 0, 0, 1.1);
+                CollisionSystem.addMesh(c1);
+                parent.add(c1);
+
+                const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), crateMat);
+                c2.position.set(x + 1.15, 0.475, z + 0.2);
+                c2.rotation.y = 0.25;
+                c2.castShadow = true;
+                CollisionSystem.addOBB(x + 1.15, z + 0.2, 0.48, 0.48, 0.25, 0, 0.95);
+                CollisionSystem.addMesh(c2);
+                parent.add(c2);
+
+                const c3 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), crateMat);
+                c3.position.set(x + 0.4, 1.5, z + 0.1);
+                c3.rotation.y = -0.2;
+                c3.castShadow = true;
+                parent.add(c3);
+            },
+
+            createHayBale(parent, x, z) {
+                const hayMat = new THREE.MeshStandardMaterial({ color: 0xd4ac0d, roughness: 0.95 });
+                const bale = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.4, 10), hayMat);
+                bale.rotation.z = Math.PI / 2;
+                bale.position.set(x, 0.7, z);
+                bale.castShadow = true;
+                bale.receiveShadow = true;
+                CollisionSystem.addCylinder(x, z, 0.75, 0, 1.4);
+                CollisionSystem.addMesh(bale);
+                parent.add(bale);
+            },
+
+            createTorchPost(parent, x, z) {
+                const post = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.1, 0.14, 3.2, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x3b2818, roughness: 0.9 })
+                );
+                post.position.set(x, 1.6, z);
+                post.castShadow = true;
+                parent.add(post);
+
+                const flame = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.22, 8, 8),
+                    new THREE.MeshBasicMaterial({ color: 0xffaa33 })
+                );
+                flame.position.set(x, 3.3, z);
+                parent.add(flame);
+            }
+        };
+
+        // ==========================================
+        // 7. LEVEL 4 BUILDER (ROYAL CASTLE GARDENS & HEDGE MAZE)
+        // ==========================================
+        const Level4Builder = {
+            ponds: [
+                { x: -24, z: 24, radius: 5.5 },
+                { x: 24, z: 24, radius: 5.5 }
+            ],
+
+            buildAll(parent) {
+                const groundGeo = new THREE.PlaneGeometry(260, 260, 60, 60);
+                groundGeo.rotateX(-Math.PI / 2);
+                const pos = groundGeo.attributes.position;
+                const colors = [];
+                const lawn1 = new THREE.Color(0x2f7024);
+                const lawn2 = new THREE.Color(0x3f8a30);
+                const gravel = new THREE.Color(0xd8ceb8);
+
+                for (let i = 0; i < pos.count; i++) {
+                    const x = pos.getX(i);
+                    const z = pos.getZ(i);
+                    const dist = Math.sqrt(x * x + z * z);
+                    let c = lawn1.clone().lerp(lawn2, ((Math.sin(x * 0.4) * Math.cos(z * 0.4)) + 1) * 0.5);
+                    if (dist < 13 || (Math.abs(x) < 3.2 && z > -42 && z < 44)) {
+                        c.lerp(gravel, 0.88);
+                    }
+                    colors.push(c.r, c.g, c.b);
+                }
+                groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+                groundGeo.computeVertexNormals();
+
+                const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({
+                    vertexColors: true, roughness: 0.9
+                }));
+                ground.receiveShadow = true;
+                parent.add(ground);
+
+                this.buildRoyalCastle(parent, 0, -44);
+                this.buildHedgeMaze(parent);
+                this.ponds.forEach(p => this.createSwanPond(parent, p.x, p.z, p.radius));
+                this.buildGardenDecor(parent);
+
+                VillageBuilder.buildFireflies(parent);
+            },
+
+            buildRoyalCastle(parent, cx, cz) {
+                const stoneMat = new THREE.MeshStandardMaterial({ color: 0xc2bcb0, roughness: 0.85 });
+                const roofMat = new THREE.MeshStandardMaterial({ color: 0x2a4d8f, roughness: 0.7 });
+                const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.7, roughness: 0.3 });
+
+                const keep = new THREE.Mesh(new THREE.BoxGeometry(24, 14, 10), stoneMat);
+                keep.position.set(cx, 7, cz);
+                keep.castShadow = true;
+                keep.receiveShadow = true;
+                CollisionSystem.addOBB(cx, cz, 12, 5, 0, 0, 14);
+                CollisionSystem.addMesh(keep);
+                parent.add(keep);
+
+                const gate = new THREE.Mesh(
+                    new THREE.CylinderGeometry(3.2, 3.2, 1.2, 16, 1, false, 0, Math.PI),
+                    new THREE.MeshStandardMaterial({ color: 0x3b2818, roughness: 0.9 })
+                );
+                gate.rotation.z = Math.PI / 2;
+                gate.rotation.y = Math.PI / 2;
+                gate.position.set(cx, 2.5, cz + 5.1);
+                parent.add(gate);
+
+                const towerOffsets = [[-12, 5], [12, 5], [-12, -5], [12, -5]];
+                towerOffsets.forEach(([ox, oz]) => {
+                    const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.9, 18, 12), stoneMat);
+                    tower.position.set(cx + ox, 9, cz + oz);
+                    tower.castShadow = true;
+                    CollisionSystem.addCylinder(cx + ox, cz + oz, 2.9, 0, 18);
+                    CollisionSystem.addMesh(tower);
+                    parent.add(tower);
+
+                    const spire = new THREE.Mesh(new THREE.ConeGeometry(3.2, 6, 12), roofMat);
+                    spire.position.set(cx + ox, 21, cz + oz);
+                    spire.castShadow = true;
+                    parent.add(spire);
+
+                    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8), goldMat);
+                    finial.position.set(cx + ox, 24.2, cz + oz);
+                    parent.add(finial);
+                });
+            },
+
+            buildHedgeMaze(parent) {
+                const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x1e5619, roughness: 0.92 });
+                const hedgeHeight = 2.8;
+                const hedgeThick = 1.6;
+
+                const segments = [
+                    [0, 42, 76, hedgeThick],
+                    [-38, 0, hedgeThick, 84],
+                    [38, 0, hedgeThick, 84],
+                    [-22, -34, 32, hedgeThick],
+                    [22, -34, 32, hedgeThick],
+                    [-9, 14, 10, hedgeThick],
+                    [9, 14, 10, hedgeThick],
+                    [-9, -14, 10, hedgeThick],
+                    [9, -14, 10, hedgeThick],
+                    [-14, 7, hedgeThick, 12],
+                    [-14, -7, hedgeThick, 12],
+                    [14, 7, hedgeThick, 12],
+                    [14, -7, hedgeThick, 12],
+                    [-22, 12, hedgeThick, 18],
+                    [-26, 4, 10, hedgeThick],
+                    [-30, -8, hedgeThick, 22],
+                    [-22, -18, 14, hedgeThick],
+                    [-22, -26, hedgeThick, 12],
+                    [-30, 18, 12, hedgeThick],
+                    [22, 12, hedgeThick, 18],
+                    [26, 4, 10, hedgeThick],
+                    [30, -8, hedgeThick, 22],
+                    [22, -18, 14, hedgeThick],
+                    [22, -26, hedgeThick, 12],
+                    [30, 18, 12, hedgeThick],
+                    [-14, 28, 16, hedgeThick],
+                    [14, 28, 16, hedgeThick],
+                    [-8, 35, hedgeThick, 12],
+                    [8, 35, hedgeThick, 12],
+                    [0, 22, 10, hedgeThick],
+                    [-14, -24, 12, hedgeThick],
+                    [14, -24, 12, hedgeThick],
+                    [0, -26, hedgeThick, 12]
+                ];
+
+                segments.forEach(([x, z, w, d]) => {
+                    const hedge = new THREE.Mesh(new THREE.BoxGeometry(w, hedgeHeight, d), hedgeMat);
+                    hedge.position.set(x, hedgeHeight / 2, z);
+                    hedge.castShadow = true;
+                    hedge.receiveShadow = true;
+                    CollisionSystem.addOBB(x, z, w / 2, d / 2, 0, 0, hedgeHeight);
+                    CollisionSystem.addMesh(hedge);
+                    parent.add(hedge);
+                });
+            },
+
+            createSwanPond(parent, x, z, radius) {
+                const rim = new THREE.Mesh(
+                    new THREE.TorusGeometry(radius, 0.45, 10, 28),
+                    new THREE.MeshStandardMaterial({ color: 0xd0c9bc, roughness: 0.7 })
+                );
+                rim.rotation.x = Math.PI / 2;
+                rim.position.set(x, 0.2, z);
+                rim.receiveShadow = true;
+                parent.add(rim);
+
+                const water = new THREE.Mesh(
+                    new THREE.CircleGeometry(radius - 0.2, 28),
+                    new THREE.MeshStandardMaterial({
+                        color: 0x38a3d1, roughness: 0.15, metalness: 0.3,
+                        transparent: true, opacity: 0.88
+                    })
+                );
+                water.rotation.x = -Math.PI / 2;
+                water.position.set(x, 0.08, z);
+                parent.add(water);
+            },
+
+            buildGardenDecor(parent) {
+                const potMat = new THREE.MeshStandardMaterial({ color: 0xd4cdc0, roughness: 0.7 });
+                const topiaryMat = new THREE.MeshStandardMaterial({ color: 0x266b20, roughness: 0.85 });
+                const spots = [
+                    [-5, 5], [5, 5], [-5, -5], [5, -5],
+                    [-11, 0], [11, 0], [0, 11], [0, -11]
+                ];
+                spots.forEach(([tx, tz]) => {
+                    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.45, 0.8, 10), potMat);
+                    pot.position.set(tx, 0.4, tz);
+                    pot.castShadow = true;
+                    parent.add(pot);
+
+                    const bush = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 10), topiaryMat);
+                    bush.position.set(tx, 1.35, tz);
+                    bush.castShadow = true;
+                    parent.add(bush);
+                });
+            }
+        };
+
+        // ==========================================
+        // 8. LEVEL 5 BUILDER (ENCHANTED CANDY KINGDOM)
+        // ==========================================
+        const Level5Builder = {
+            platforms: [],
+            bouncePads: [],
+
+            buildAll(parent) {
+                this.platforms = [];
+                this.bouncePads = [];
+
+                const groundGeo = new THREE.PlaneGeometry(260, 260, 60, 60);
+                groundGeo.rotateX(-Math.PI / 2);
+                const pos = groundGeo.attributes.position;
+                const colors = [];
+                const pinkFrosting = new THREE.Color(0xffb6d9);
+                const mintFrosting = new THREE.Color(0xb5f5e5);
+                const sugarPath = new THREE.Color(0xfff5e4);
+
+                for (let i = 0; i < pos.count; i++) {
+                    const x = pos.getX(i);
+                    const z = pos.getZ(i);
+                    const dist = Math.sqrt(x * x + z * z);
+                    const wave = (Math.sin(x * 0.12) * Math.cos(z * 0.12) + 1) * 0.5;
+                    let c = pinkFrosting.clone().lerp(mintFrosting, wave);
+                    if (dist < 13 || (Math.abs(x) < 2.8 && Math.abs(z) < 38) || (Math.abs(z) < 2.8 && Math.abs(x) < 38)) {
+                        c.lerp(sugarPath, 0.85);
+                    }
+                    colors.push(c.r, c.g, c.b);
+                }
+                groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+                groundGeo.computeVertexNormals();
+
+                const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({
+                    vertexColors: true, roughness: 0.85
+                }));
+                ground.receiveShadow = true;
+                parent.add(ground);
+
+                const gingerbreadSpots = [
+                    [-18, 16, Math.PI * 0.25, 1.05],
+                    [18, 16, -Math.PI * 0.25, 1.05],
+                    [-24, -10, Math.PI * 0.45, 1.1],
+                    [24, -10, -Math.PI * 0.45, 1.1]
+                ];
+                gingerbreadSpots.forEach(([x, z, rotY, scale]) => {
+                    this.createGingerbreadHouse(parent, x, z, rotY, scale);
+                });
+
+                const lolliColors = [0xff477e, 0x00d2d3, 0xffbe0b, 0x9b5de5, 0x00f5d4, 0xff7b00];
+                const lolliSpots = [
+                    [-12, 8], [12, 8], [-14, -4], [14, -4],
+                    [-28, 18], [28, 18], [-32, -18], [32, -18],
+                    [-8, -22], [8, -22], [-36, 4], [36, 4]
+                ];
+                lolliSpots.forEach(([lx, lz], idx) => {
+                    this.createGiantLollipop(parent, lx, lz, lolliColors[idx % lolliColors.length], 0.9 + (idx % 3) * 0.2);
+                });
+
+                this.createPeppermintBridge(parent, -10, 0, 0);
+                this.createPeppermintBridge(parent, 10, 0, 0);
+                this.createPeppermintBridge(parent, 0, -14, Math.PI / 2);
+
+                const towerSpots = [
+                    { x: -16, z: 26, h: 6.5, r: 3.4, padX: -11, padZ: 26 },
+                    { x: 16, z: 26, h: 7.0, r: 3.4, padX: 11, padZ: 26 },
+                    { x: -28, z: 2, h: 7.5, r: 3.5, padX: -22, padZ: 2 },
+                    { x: 28, z: 2, h: 7.5, r: 3.5, padX: 22, padZ: 2 }
+                ];
+                towerSpots.forEach((t, idx) => {
+                    this.createFrostingTower(parent, t.x, t.z, t.h, t.r, idx);
+                    this.createBouncyMarshmallowPad(parent, t.padX, t.padZ, 0.45, 2.0);
+                });
+
+                const steppingStones = [
+                    [-5, 18], [-2, 22], [5, 18], [2, 22],
+                    [-6, -8], [6, -8]
+                ];
+                steppingStones.forEach(([sx, sz]) => {
+                    this.createMarshmallowSteppingStone(parent, sx, sz);
+                });
+
+                const cupcakeSpots = [
+                    { x: -10, z: -18, color: 0xff6b9d },
+                    { x: 10, z: -18, color: 0x48dbfb },
+                    { x: 0, z: 28, color: 0xfeca57 },
+                    { x: -20, z: -26, color: 0x9b5de5 },
+                    { x: 20, z: -26, color: 0x1dd1a1 }
+                ];
+                cupcakeSpots.forEach(c => {
+                    this.createGiantCupcake(parent, c.x, c.z, c.color);
+                });
+
+                this.buildLicoriceMaze(parent);
+
+                VillageBuilder.buildFireflies(parent);
+            },
+
+            createGingerbreadHouse(parent, x, z, rotY, scale) {
+                const group = new THREE.Group();
+                group.position.set(x, 0, z);
+                group.rotation.y = rotY;
+                group.scale.setScalar(scale);
+
+                const gingerMat = new THREE.MeshStandardMaterial({ color: 0x9e5b2a, roughness: 0.85 });
+                const icingMat = new THREE.MeshStandardMaterial({ color: 0xfff8f0, roughness: 0.4 });
+
+                const walls = new THREE.Mesh(new THREE.BoxGeometry(5.0, 3.2, 4.4), gingerMat);
+                walls.position.y = 1.6;
+                walls.castShadow = true;
+                walls.receiveShadow = true;
+                group.add(walls);
+
+                const roof = new THREE.Mesh(new THREE.ConeGeometry(4.2, 2.8, 4), icingMat);
+                roof.position.y = 4.6;
+                roof.rotation.y = Math.PI / 4;
+                roof.castShadow = true;
+                group.add(roof);
+
+                const door = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.1, 1.8, 0.2),
+                    new THREE.MeshStandardMaterial({ color: 0xff477e, roughness: 0.5 })
+                );
+                door.position.set(0, 0.9, 2.22);
+                group.add(door);
+
+                const winMat = new THREE.MeshStandardMaterial({ color: 0xffe066, emissive: 0xffaa00, emissiveIntensity: 1.0 });
+                [-1.4, 1.4].forEach(wx => {
+                    const win = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 10), winMat);
+                    win.scale.set(1, 1, 0.3);
+                    win.position.set(wx, 1.8, 2.22);
+                    group.add(win);
+                });
+
+                CollisionSystem.addOBB(x, z, 2.5 * scale, 2.2 * scale, rotY, 0, 5.5 * scale);
+                CollisionSystem.addMesh(walls);
+                CollisionSystem.addMesh(roof);
+                parent.add(group);
+            },
+
+            createGiantLollipop(parent, x, z, colorHex, scale) {
+                const group = new THREE.Group();
+                group.position.set(x, 0, z);
+                group.scale.setScalar(scale);
+
+                const stick = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.14, 0.14, 5.2, 10),
+                    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })
+                );
+                stick.position.y = 2.6;
+                stick.castShadow = true;
+                group.add(stick);
+
+                const candy = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1.5, 1.5, 0.45, 20),
+                    new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.25, metalness: 0.1 })
+                );
+                candy.rotation.x = Math.PI / 2;
+                candy.position.y = 5.4;
+                candy.castShadow = true;
+                group.add(candy);
+
+                const swirl = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.85, 0.12, 8, 20),
+                    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+                );
+                swirl.position.set(0, 5.4, 0.24);
+                group.add(swirl);
+
+                CollisionSystem.addCylinder(x, z, 0.3 * scale, 0, 5.5 * scale);
+                parent.add(group);
+            },
+
+            createPeppermintBridge(parent, x, z, rotY) {
+                const group = new THREE.Group();
+                group.position.set(x, 0, z);
+                group.rotation.y = rotY;
+
+                const deck = new THREE.Mesh(
+                    new THREE.BoxGeometry(5.5, 0.35, 2.4),
+                    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 })
+                );
+                deck.position.y = 0.22;
+                deck.receiveShadow = true;
+                group.add(deck);
+
+                const stripeMat = new THREE.MeshStandardMaterial({ color: 0xff2e4c, roughness: 0.4 });
+                for (let sx = -2.2; sx <= 2.2; sx += 1.1) {
+                    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.38, 2.42), stripeMat);
+                    stripe.position.set(sx, 0.22, 0);
+                    group.add(stripe);
+                }
+                parent.add(group);
+            },
+
+            createFrostingTower(parent, x, z, height, radius, idx) {
+                const colors = [0xff85a1, 0x70d6ff, 0xffd670, 0xc77dff];
+                const towerMat = new THREE.MeshStandardMaterial({ color: colors[idx % colors.length], roughness: 0.6 });
+                const icingMat = new THREE.MeshStandardMaterial({ color: 0xfff8f0, roughness: 0.4 });
+
+                const tower = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 1.1, height, 18), towerMat);
+                tower.position.set(x, height / 2, z);
+                tower.castShadow = true;
+                tower.receiveShadow = true;
+                parent.add(tower);
+
+                const topIcing = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.05, radius * 1.05, 0.5, 18), icingMat);
+                topIcing.position.set(x, height - 0.15, z);
+                topIcing.receiveShadow = true;
+                parent.add(topIcing);
+
+                CollisionSystem.addCylinder(x, z, radius * 1.05, 0, height - 0.6);
+                CollisionSystem.addMesh(tower);
+                this.platforms.push({ x, z, y: height + 0.1, radius: radius * 1.05 });
+            },
+
+            createBouncyMarshmallowPad(parent, x, z, y, radius) {
+                const pad = new THREE.Mesh(
+                    new THREE.CylinderGeometry(radius, radius * 1.05, 0.7, 18),
+                    new THREE.MeshStandardMaterial({
+                        color: 0xffffff,
+                        emissive: 0xffb6d9,
+                        emissiveIntensity: 0.25,
+                        roughness: 0.35
+                    })
+                );
+                pad.position.set(x, y - 0.1, z);
+                pad.receiveShadow = true;
+                pad.castShadow = true;
+                parent.add(pad);
+
+                this.bouncePads.push({ x, z, y: y + 0.25, radius, mesh: pad });
+            },
+
+            createMarshmallowSteppingStone(parent, x, z) {
+                const stone = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1.15, 1.2, 0.45, 14),
+                    new THREE.MeshStandardMaterial({ color: 0xfff5fa, roughness: 0.45 })
+                );
+                stone.position.set(x, 0.22, z);
+                stone.receiveShadow = true;
+                stone.castShadow = true;
+                parent.add(stone);
+                this.platforms.push({ x, z, y: 0.45, radius: 1.2 });
+            },
+
+            createGiantCupcake(parent, x, z, frostingColor) {
+                const group = new THREE.Group();
+                group.position.set(x, 0, z);
+
+                const wrapper = new THREE.Mesh(
+                    new THREE.CylinderGeometry(2.0, 1.5, 2.0, 16),
+                    new THREE.MeshStandardMaterial({ color: 0xf5cba7, roughness: 0.8 })
+                );
+                wrapper.position.y = 1.0;
+                wrapper.castShadow = true;
+                wrapper.receiveShadow = true;
+                group.add(wrapper);
+
+                const frosting = new THREE.Mesh(
+                    new THREE.SphereGeometry(2.1, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+                    new THREE.MeshStandardMaterial({ color: frostingColor, roughness: 0.45 })
+                );
+                frosting.position.y = 1.9;
+                frosting.castShadow = true;
+                group.add(frosting);
+
+                CollisionSystem.addCylinder(x, z, 2.0, 0, 2.0);
+                CollisionSystem.addMesh(wrapper);
+                this.platforms.push({ x, z, y: 3.1, radius: 2.0 });
+                parent.add(group);
+            },
+
+            buildLicoriceMaze(parent) {
+                const licoriceMat = new THREE.MeshStandardMaterial({ color: 0x1c1118, roughness: 0.25, metalness: 0.15 });
+                const h = 2.6;
+                const t = 1.4;
+                const segments = [
+                    [0, -40, 44, t],
+                    [-22, -32, t, 16],
+                    [22, -32, t, 16],
+                    [-12, -26, 12, t],
+                    [12, -26, 12, t],
+                    [0, -33, t, 12],
+                    [-10, -35, 8, t],
+                    [10, -35, 8, t]
+                ];
+                segments.forEach(([x, z, w, d]) => {
+                    const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), licoriceMat);
+                    wall.position.set(x, h / 2, z);
+                    wall.castShadow = true;
+                    wall.receiveShadow = true;
+                    CollisionSystem.addOBB(x, z, w / 2, d / 2, 0, 0, h);
+                    CollisionSystem.addMesh(wall);
+                    parent.add(wall);
+                });
+            },
+
+            getSupportHeight(x, z, currentY) {
+                let bestY = 0;
+                for (const p of this.platforms) {
+                    const dx = x - p.x;
+                    const dz = z - p.z;
+                    const tolRadius = p.radius + 0.55;
+                    if (dx * dx + dz * dz <= tolRadius * tolRadius) {
+                        if (p.y <= currentY + 1.6 && p.y > bestY) {
+                            bestY = p.y;
+                        }
+                    }
+                }
+                return bestY;
+            },
+
+            checkBouncePads(playerPos) {
+                for (const pad of this.bouncePads) {
+                    const dx = playerPos.x - pad.x;
+                    const dz = playerPos.z - pad.z;
+                    const tol = pad.radius + 0.5;
+                    if (dx * dx + dz * dz <= tol * tol && Math.abs(playerPos.y - pad.y) < 1.1 && PlayerController.velocityY <= 2.0) {
+                        PlayerController.velocityY = 16;
+                        PlayerController.isGrounded = false;
+                        AudioSystem.playBounceSound();
+                        GameState.toastMessage = 'Boing! Marshmallow Launch!';
+                    }
+                }
+            }
+        };
+
+        // ==========================================
+        // 9. PLAYER CONTROLLER (SKIPPING GIRL + 3RD PERSON CAMERA)
+        // ==========================================
+        const PlayerController = {
+            group: null,
+            bodyGroup: null,
+            leftArm: null,
+            rightArm: null,
+            leftLeg: null,
+            rightLeg: null,
+            lantern: null,
+            position: new THREE.Vector3(0, 0, 14),
+            velocityY: 0,
+            isGrounded: true,
+            coyoteTimer: 0,
+            skipPhase: 0,
+
+            init(scene) {
+                this.group = new THREE.Group();
+                this.bodyGroup = new THREE.Group();
+
+                const dress = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.48, 1.05, 14),
+                    new THREE.MeshStandardMaterial({ color: 0xe85d75, roughness: 0.7 })
+                );
+                dress.position.y = 0.95;
+                dress.castShadow = true;
+                this.bodyGroup.add(dress);
+
+                const head = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.3, 16, 16),
+                    new THREE.MeshStandardMaterial({ color: 0xffd5b8, roughness: 0.6 })
+                );
+                head.position.y = 1.68;
+                head.castShadow = true;
+                this.bodyGroup.add(head);
+
+                const hairMat = new THREE.MeshStandardMaterial({ color: 0x6b3e26, roughness: 0.8 });
+                const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), hairMat);
+                hairCap.position.y = 1.72;
+                this.bodyGroup.add(hairCap);
+
+                [-0.32, 0.32].forEach(px => {
+                    const pigtail = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), hairMat);
+                    pigtail.scale.set(0.8, 1.4, 0.8);
+                    pigtail.position.set(px, 1.62, -0.1);
+                    this.bodyGroup.add(pigtail);
+                });
+
+                const limbMat = new THREE.MeshStandardMaterial({ color: 0xffd5b8, roughness: 0.7 });
+                this.leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.55, 8), limbMat);
+                this.leftArm.position.set(-0.36, 1.25, 0);
+                this.bodyGroup.add(this.leftArm);
+
+                this.rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.55, 8), limbMat);
+                this.rightArm.position.set(0.36, 1.25, 0);
+                this.bodyGroup.add(this.rightArm);
+
+                const shoeMat = new THREE.MeshStandardMaterial({ color: 0x3b2818, roughness: 0.8 });
+                this.leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.55, 8), shoeMat);
+                this.leftLeg.position.set(-0.16, 0.3, 0);
+                this.bodyGroup.add(this.leftLeg);
+
+                this.rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.55, 8), shoeMat);
+                this.rightLeg.position.set(0.16, 0.3, 0);
+                this.bodyGroup.add(this.rightLeg);
+
+                this.lantern = new THREE.PointLight(0xffaa44, 1.4, 18);
+                this.lantern.position.set(0, 1.8, 0.4);
+                this.bodyGroup.add(this.lantern);
+
+                this.group.add(this.bodyGroup);
+                scene.add(this.group);
+            },
+
+            setSpawn(x, y, z) {
+                this.position.set(x, y, z);
+                this.velocityY = 0;
+                this.isGrounded = true;
+                this.group.position.copy(this.position);
+            },
+
+            update(dt, camera) {
+                const isMoving = Math.abs(GameState.moveX) > 0.05 || Math.abs(GameState.moveY) > 0.05;
+                const speed = (GameState.isSprinting ? 13.5 : 7.5) * dt;
+
+                const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), GameState.yaw);
+                const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), GameState.yaw);
+
+                const moveVec = new THREE.Vector3()
+                    .addScaledVector(forward, GameState.moveY)
+                    .addScaledVector(right, GameState.moveX);
+
+                if (moveVec.lengthSq() > 0.001) {
+                    moveVec.normalize();
+                    this.position.addScaledVector(moveVec, speed);
+                    this.group.rotation.y = Math.atan2(moveVec.x, moveVec.z);
+                }
+
+                const limit = GameState.currentLevel === 3 ? 39 : (GameState.currentLevel === 4 || GameState.currentLevel === 5 ? 46 : (TerrainSystem.worldSize - 10));
+                this.position.x = Math.max(-limit, Math.min(limit, this.position.x));
+                this.position.z = Math.max(-limit, Math.min(limit, this.position.z));
+
+                CollisionSystem.resolvePlayer(this.position, 0.55);
+
+                const groundY = GameState.currentLevel === 2
+                    ? Level2Builder.getSupportHeight(this.position.x, this.position.z, this.position.y)
+                    : (GameState.currentLevel === 5
+                        ? Level5Builder.getSupportHeight(this.position.x, this.position.z, this.position.y)
+                        : TerrainSystem.getHeight(this.position.x, this.position.z));
+
+                if (this.isGrounded) {
+                    this.coyoteTimer = 0.18;
+                } else {
+                    this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+                }
+
+                if (GameState.jumpRequested && (this.isGrounded || this.coyoteTimer > 0)) {
+                    this.velocityY = 10.2;
+                    this.isGrounded = false;
+                    this.coyoteTimer = 0;
+                    GameState.jumpRequested = false;
+                }
+                this.velocityY -= 24.0 * dt;
+                this.position.y += this.velocityY * dt;
+                if (this.position.y <= groundY) {
+                    this.position.y = groundY;
+                    this.velocityY = 0;
+                    this.isGrounded = true;
+                }
+
+                if (GameState.currentLevel === 5) {
+                    Level5Builder.checkBouncePads(this.position);
+                }
+
+                if (GameState.currentLevel === 2 && this.position.y < -8) {
+                    this.setSpawn(0, 9.2, 15);
+                    GameState.toastMessage = 'Careful! Back to the starting treetop!';
+                }
+
+                if (isMoving && this.isGrounded) {
+                    this.skipPhase += dt * (GameState.isSprinting ? 14 : 10);
+                    const hop = Math.abs(Math.sin(this.skipPhase)) * 0.42;
+                    this.bodyGroup.position.y = hop;
+                    this.leftArm.rotation.x = Math.sin(this.skipPhase) * 0.8;
+                    this.rightArm.rotation.x = -Math.sin(this.skipPhase) * 0.8;
+                    this.leftLeg.rotation.x = -Math.sin(this.skipPhase) * 0.7;
+                    this.rightLeg.rotation.x = Math.sin(this.skipPhase) * 0.7;
+                } else {
+                    this.bodyGroup.position.y *= 0.85;
+                    this.leftArm.rotation.x *= 0.85;
+                    this.rightArm.rotation.x *= 0.85;
+                    this.leftLeg.rotation.x *= 0.85;
+                    this.rightLeg.rotation.x *= 0.85;
+                }
+
+                this.group.position.copy(this.position);
+                this.lantern.intensity = GameState.lanternOn ? 1.4 : 0;
+
+                const camDist = 6.8;
+                const camX = this.position.x + Math.sin(GameState.yaw) * Math.cos(GameState.pitch) * camDist;
+                const camZ = this.position.z + Math.cos(GameState.yaw) * Math.cos(GameState.pitch) * camDist;
+                const camY = this.position.y + 2.2 + Math.sin(GameState.pitch) * camDist;
+
+                const targetPos = new THREE.Vector3(this.position.x, this.position.y + 1.5, this.position.z);
+                const desiredCamPos = new THREE.Vector3(camX, Math.max(groundY + 1.2, camY), camZ);
+                const safeCamPos = CollisionSystem.constrainCamera(targetPos, desiredCamPos);
+
+                camera.position.lerp(safeCamPos, 0.22);
+                camera.lookAt(targetPos);
+            }
+        };
+
+        // ==========================================
+        // 10. RAINBOW QUEST SYSTEM (GEMS + BOX + ARCH)
+        // ==========================================
+        const RainbowQuestSystem = {
+            gems: [],
+            boxSlots: [],
+            archBands: [],
+
+            init(parent) {
+                this.gems = [];
+                this.boxSlots = [];
+                this.archBands = [];
+
+                const baseY = GameState.currentLevel === 2 ? 12 : TerrainSystem.getHeight(0, 0);
+                this.buildTreasureBox(parent, 0, 0, baseY);
+                this.buildRainbowArch(parent, 0, -2, baseY);
+                this.spawnGems(parent);
+            },
+
+            isColorLit(colorIdx) {
+                return GameState.collectedColors.some(gemId => (gemId % 7) === colorIdx);
+            },
+
+            buildTreasureBox(parent, x, z, y) {
+                const boxGroup = new THREE.Group();
+                boxGroup.position.set(x, y, z);
+
+                const base = new THREE.Mesh(
+                    new THREE.BoxGeometry(2.2, 1.1, 1.4),
+                    new THREE.MeshStandardMaterial({ color: 0x6b3e26, roughness: 0.7 })
+                );
+                base.position.y = 0.55;
+                base.castShadow = true;
+                boxGroup.add(base);
+
+                const lid = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.7, 0.7, 2.2, 12, 1, false, 0, Math.PI),
+                    new THREE.MeshStandardMaterial({ color: 0x8a5232, roughness: 0.6 })
+                );
+                lid.rotation.z = Math.PI / 2;
+                lid.position.y = 1.1;
+                boxGroup.add(lid);
+
+                for (let i = 0; i < 7; i++) {
+                    const isCollected = this.isColorLit(i);
+                    const col = isCollected ? RAINBOW_COLORS[i].hex : 0x222222;
+                    const slot = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.12, 10, 10),
+                        new THREE.MeshStandardMaterial({
+                            color: col,
+                            emissive: isCollected ? col : 0x000000,
+                            emissiveIntensity: isCollected ? 1.2 : 0
+                        })
+                    );
+                    slot.position.set(-0.75 + i * 0.25, 0.75, 0.72);
+                    boxGroup.add(slot);
+                    this.boxSlots.push(slot);
+                }
+                parent.add(boxGroup);
+            },
+
+            buildRainbowArch(parent, x, z, y) {
+                for (let i = 0; i < 7; i++) {
+                    const isCollected = this.isColorLit(i);
+                    const radius = 11.5 - i * 0.55;
+                    const torus = new THREE.Mesh(
+                        new THREE.TorusGeometry(radius, 0.24, 10, 48, Math.PI),
+                        new THREE.MeshStandardMaterial({
+                            color: RAINBOW_COLORS[i].hex,
+                            emissive: RAINBOW_COLORS[i].hex,
+                            emissiveIntensity: isCollected ? 0.8 : 0.05,
+                            transparent: true,
+                            opacity: isCollected ? 0.95 : 0.15
+                        })
+                    );
+                    torus.position.set(x, y, z);
+                    parent.add(torus);
+                    this.archBands.push(torus);
+                }
+            },
+
+            spawnGems(parent) {
+                let gemPositions;
+                if (GameState.currentLevel === 2) {
+                    gemPositions = [
+                        [-12, 10, 11.2], [12, 9, 11.7], [-16, -3, 12.7],
+                        [15, -4, 12.7], [-10, -16, 14.2], [10, -15, 14.7], [0, -24, 15.7]
+                    ];
+                } else if (GameState.currentLevel === 3) {
+                    gemPositions = [
+                        [-29, 22, 1.0], [29, 22, 1.0],
+                        [-31, -4, 1.0], [31, -4, 1.0],
+                        [-27, -29, 1.0], [27, -29, 1.0],
+                        [-38, -38, 1.2], [38, -38, 1.2],
+                        [-38, 38, 1.2], [38, 38, 1.2],
+                        [-14, 15, 2.3], [14, 15, 2.3],
+                        [-20, -16, 1.6], [20, 14, 1.6]
+                    ];
+                } else if (GameState.currentLevel === 4) {
+                    gemPositions = [
+                        [-18, 10, 1.2], [18, 10, 1.2],
+                        [-26, -2, 1.2], [26, -2, 1.2],
+                        [-34, -14, 1.2], [34, -14, 1.2],
+                        [-26, -22, 1.2], [26, -22, 1.2],
+                        [-18, -30, 1.2], [18, -30, 1.2],
+                        [-34, 24, 1.2], [34, 24, 1.2],
+                        [-14, 38, 1.2], [14, 38, 1.2],
+                        [-4, 26, 1.2], [4, -28, 1.2],
+                        [0, -36, 1.3]
+                    ];
+                } else if (GameState.currentLevel === 5) {
+                    gemPositions = [
+                        [-10, -18, 4.3], [10, -18, 4.3], [0, 28, 4.3],
+                        [-20, -26, 4.3], [20, -26, 4.3],
+                        [-16, 26, 7.8], [16, 26, 8.3],
+                        [-28, 2, 8.8], [28, 2, 8.8],
+                        [-16, -30, 1.2], [16, -30, 1.2],
+                        [-6, -37, 1.2], [6, -37, 1.2],
+                        [0, -30, 1.2]
+                    ];
+                } else {
+                    gemPositions = [
+                        [-8, 12], [10, 8], [-12, -8], [11, -14], [0, -24], [20, -4], [-20, 2]
+                    ];
+                }
+
+                gemPositions.forEach((pos, idx) => {
+                    const [x, z] = pos;
+                    const y = (GameState.currentLevel >= 2)
+                        ? pos[2]
+                        : TerrainSystem.getHeight(x, z) + 1.2;
+                    const colorIdx = idx % 7;
+                    const col = RAINBOW_COLORS[colorIdx].hex;
+                    const gem = new THREE.Mesh(
+                        new THREE.OctahedronGeometry(0.55, 0),
+                        new THREE.MeshStandardMaterial({
+                            color: col,
+                            emissive: col,
+                            emissiveIntensity: 0.6,
+                            metalness: 0.6,
+                            roughness: 0.2
+                        })
+                    );
+                    gem.position.set(x, y, z);
+                    const alreadyCollected = GameState.collectedColors.includes(idx);
+                    gem.visible = !alreadyCollected;
+                    gem.userData = { index: idx, colorIdx, collected: alreadyCollected, baseY: y };
+                    this.gems.push(gem);
+                    parent.add(gem);
+                });
+            },
+
+            update(dt, elapsed, playerPos) {
+                for (const gem of this.gems) {
+                    if (!gem.userData.collected) {
+                        gem.rotation.y += dt * 2.0;
+                        gem.position.y = gem.userData.baseY + Math.sin(elapsed * 2.5 + gem.userData.index) * 0.25;
+
+                        if (playerPos.distanceTo(gem.position) < 2.2) {
+                            gem.userData.collected = true;
+                            gem.visible = false;
+                            const idx = gem.userData.index;
+                            const colorIdx = gem.userData.colorIdx;
+                            GameState.collectedColors.push(idx);
+
+                            const col = RAINBOW_COLORS[colorIdx].hex;
+                            this.boxSlots[colorIdx].material.color.setHex(col);
+                            this.boxSlots[colorIdx].material.emissive.setHex(col);
+                            this.boxSlots[colorIdx].material.emissiveIntensity = 1.2;
+
+                            this.archBands[colorIdx].material.opacity = 0.95;
+                            this.archBands[colorIdx].material.emissiveIntensity = 0.8;
+
+                            if (GameState.collectedColors.length === GameState.totalGems) {
+                                GameState.rainbowComplete = true;
+                                if (!GameState.completedLevels.includes(GameState.currentLevel)) {
+                                    GameState.completedLevels.push(GameState.currentLevel);
+                                }
+                                if (GameState.currentLevel === 1) {
+                                    GameState.toastMessage = 'Rainbow Complete! Level 2 Unlocked!';
+                                } else if (GameState.currentLevel === 2) {
+                                    GameState.toastMessage = 'Treetop Rainbow Complete! Level 3 Unlocked!';
+                                } else if (GameState.currentLevel === 3) {
+                                    GameState.toastMessage = 'Market Rainbow Complete! Level 4 Unlocked!';
+                                } else if (GameState.currentLevel === 4) {
+                                    GameState.toastMessage = 'Royal Garden Rainbow Complete! Level 5 Unlocked!';
+                                } else {
+                                    GameState.toastMessage = 'Candy Kingdom Rainbow Complete! Sweet Victory!';
+                                }
+                                AudioSystem.playRainbowCompleteSound();
+                                VictoryModal.open();
+                            } else {
+                                GameState.toastMessage = `${RAINBOW_COLORS[colorIdx].name} Gem Added! (${GameState.collectedColors.length}/${GameState.totalGems})`;
+                                AudioSystem.playCollectSound(colorIdx);
+                            }
+                            AutoSaveSystem.save();
+                        }
+                    }
+                }
+            }
+        };
+
+        // ==========================================
+        // 11. CRITTER & NPC SYSTEM
+        // ==========================================
+        const CritterAndNPCSystem = {
+            villagers: [],
+            birds: [],
+            butterflies: [],
+            ladybugs: [],
+            caterpillars: [],
+            monkeys: [],
+            parrots: [],
+            foxes: [],
+            horses: [],
+            swans: [],
+            gummyBears: [],
+            hoppingMarshmallows: [],
+
+            init(parent) {
+                this.villagers = [];
+                this.birds = [];
+                this.butterflies = [];
+                this.ladybugs = [];
+                this.caterpillars = [];
+                this.monkeys = [];
+                this.parrots = [];
+                this.foxes = [];
+                this.horses = [];
+                this.swans = [];
+                this.gummyBears = [];
+                this.hoppingMarshmallows = [];
+
+                if (GameState.currentLevel === 1) {
+                    this.spawnVillagers(parent);
+                    this.spawnBirds(parent);
+                    this.spawnButterflies(parent);
+                    this.spawnLadybugs(parent);
+                    this.spawnCaterpillars(parent);
+                } else if (GameState.currentLevel === 2) {
+                    this.spawnTreeTopVillagers(parent);
+                    this.spawnMonkeys(parent);
+                    this.spawnParrots(parent);
+                    this.spawnButterflies(parent);
+                } else if (GameState.currentLevel === 3) {
+                    this.spawnMarketVillagers(parent);
+                    this.spawnBirds(parent);
+                    this.spawnButterflies(parent);
+                } else if (GameState.currentLevel === 4) {
+                    this.spawnFoxes(parent);
+                    this.spawnHorses(parent);
+                    this.spawnSwans(parent);
+                    this.spawnButterflies(parent);
+                    this.spawnBirds(parent);
+                } else if (GameState.currentLevel === 5) {
+                    this.spawnGummyBears(parent);
+                    this.spawnHoppingMarshmallows(parent);
+                    this.spawnPastelButterflies(parent);
+                }
+            },
+
+            spawnGummyBears(parent) {
+                const gummyColors = [0xff4757, 0x2ed573, 0xffa502, 0x1e90ff, 0x9b5de5];
+                const spots = [
+                    { x: -7, z: 8 }, { x: 7, z: 8 },
+                    { x: -12, z: -10 }, { x: 12, z: -10 },
+                    { x: 0, z: 20 }
+                ];
+                spots.forEach((s, idx) => {
+                    const group = new THREE.Group();
+                    group.position.set(s.x, 0, s.z);
+                    const mat = new THREE.MeshStandardMaterial({
+                        color: gummyColors[idx % gummyColors.length],
+                        roughness: 0.2,
+                        metalness: 0.05,
+                        transparent: true,
+                        opacity: 0.9
+                    });
+
+                    const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), mat);
+                    body.scale.set(0.95, 1.25, 0.85);
+                    body.position.y = 0.55;
+                    body.castShadow = true;
+                    group.add(body);
+
+                    const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), mat);
+                    head.position.y = 1.15;
+                    head.castShadow = true;
+                    group.add(head);
+
+                    [-0.22, 0.22].forEach(ex => {
+                        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), mat);
+                        ear.position.set(ex, 1.42, 0);
+                        group.add(ear);
+                    });
+
+                    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), mat);
+                    snout.position.set(0, 1.1, 0.28);
+                    group.add(snout);
+
+                    parent.add(group);
+                    this.gummyBears.push({ group, baseX: s.x, baseZ: s.z, phase: idx * 1.4 });
+                });
+            },
+
+            spawnHoppingMarshmallows(parent) {
+                const spots = [
+                    { x: -5, z: 12 }, { x: 5, z: 12 },
+                    { x: -8, z: -2 }, { x: 8, z: -2 },
+                    { x: -16, z: 14 }, { x: 16, z: 14 }
+                ];
+                const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 });
+                const eyeMat = new THREE.MeshBasicMaterial({ color: 0x222222 });
+
+                spots.forEach((s, idx) => {
+                    const group = new THREE.Group();
+                    group.position.set(s.x, 0.35, s.z);
+
+                    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.7, 14), bodyMat);
+                    cyl.castShadow = true;
+                    group.add(cyl);
+
+                    [-0.12, 0.12].forEach(ex => {
+                        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), eyeMat);
+                        eye.position.set(ex, 0.12, 0.34);
+                        group.add(eye);
+                    });
+
+                    parent.add(group);
+                    this.hoppingMarshmallows.push({ group, baseX: s.x, baseZ: s.z, phase: idx * 1.1 });
+                });
+            },
+
+            spawnPastelButterflies(parent) {
+                const pastelColors = [0xffb6d9, 0xb5f5e5, 0xfff0a5, 0xd4b8ff, 0xa8e6ff];
+                for (let i = 0; i < 16; i++) {
+                    const group = new THREE.Group();
+                    const mat = new THREE.MeshBasicMaterial({
+                        color: pastelColors[i % pastelColors.length], side: THREE.DoubleSide
+                    });
+                    const wingGeo = new THREE.PlaneGeometry(0.26, 0.3);
+
+                    const leftWing = new THREE.Mesh(wingGeo, mat);
+                    leftWing.position.x = -0.13;
+                    leftWing.rotation.x = Math.PI / 2;
+                    group.add(leftWing);
+
+                    const rightWing = new THREE.Mesh(wingGeo, mat);
+                    rightWing.position.x = 0.13;
+                    rightWing.rotation.x = Math.PI / 2;
+                    group.add(rightWing);
+
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = 5 + Math.random() * 26;
+                    const bx = Math.cos(angle) * dist;
+                    const bz = Math.sin(angle) * dist;
+                    const by = 1.6 + Math.random() * 2.5;
+
+                    group.position.set(bx, by, bz);
+                    parent.add(group);
+                    this.butterflies.push({
+                        group, leftWing, rightWing,
+                        baseX: bx, baseY: by, baseZ: bz,
+                        phase: Math.random() * Math.PI * 2,
+                        speed: 1.2 + Math.random() * 0.8
+                    });
+                }
+            },
+
+            spawnFoxes(parent) {
+                const spots = [
+                    { x: -18, z: 18, rx: 3.5, rz: 1.5 },
+                    { x: 18, z: 18, rx: 3.5, rz: 1.5 },
+                    { x: -26, z: -12, rx: 1.5, rz: 4.0 },
+                    { x: 26, z: -12, rx: 1.5, rz: 4.0 },
+                    { x: 0, z: 32, rx: 4.5, rz: 1.5 }
+                ];
+                const furMat = new THREE.MeshStandardMaterial({ color: 0xd95f18, roughness: 0.75 });
+                const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.7 });
+
+                spots.forEach((s, idx) => {
+                    const group = new THREE.Group();
+                    group.position.set(s.x, 0, s.z);
+
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.38, 0.85), furMat);
+                    body.position.y = 0.42;
+                    body.castShadow = true;
+                    group.add(body);
+
+                    const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.38), furMat);
+                    head.position.set(0, 0.62, 0.48);
+                    group.add(head);
+
+                    const snout = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.28, 6), whiteMat);
+                    snout.rotation.x = Math.PI / 2;
+                    snout.position.set(0, 0.56, 0.75);
+                    group.add(snout);
+
+                    [-0.12, 0.12].forEach(ex => {
+                        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.18, 4), furMat);
+                        ear.position.set(ex, 0.84, 0.44);
+                        group.add(ear);
+                    });
+
+                    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.65, 8), furMat);
+                    tail.rotation.x = -Math.PI * 0.35;
+                    tail.position.set(0, 0.52, -0.58);
+                    group.add(tail);
+
+                    const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 6), whiteMat);
+                    tailTip.position.set(0, 0.68, -0.82);
+                    group.add(tailTip);
+
+                    [[-0.14, 0.28], [0.14, 0.28], [-0.14, -0.28], [0.14, -0.28]].forEach(([lx, lz]) => {
+                        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.32, 6), furMat);
+                        leg.position.set(lx, 0.16, lz);
+                        group.add(leg);
+                    });
+
+                    parent.add(group);
+                    this.foxes.push({
+                        group, baseX: s.x, baseZ: s.z, rx: s.rx, rz: s.rz,
+                        phase: idx * 1.3, speed: 0.9 + (idx % 2) * 0.25
+                    });
+                });
+            },
+
+            spawnHorses(parent) {
+                const spots = [
+                    { x: -16, z: -38, color: 0x6b3e26 },
+                    { x: 16, z: -38, color: 0xeeeeee },
+                    { x: -34, z: 0, color: 0x8c4a27 },
+                    { x: 34, z: 0, color: 0x3b2818 }
+                ];
+                spots.forEach((s, idx) => {
+                    const group = new THREE.Group();
+                    group.position.set(s.x, 0, s.z);
+                    const coatMat = new THREE.MeshStandardMaterial({ color: s.color, roughness: 0.7 });
+                    const maneMat = new THREE.MeshStandardMaterial({ color: 0x221810, roughness: 0.85 });
+
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.78, 1.75), coatMat);
+                    body.position.y = 1.15;
+                    body.castShadow = true;
+                    group.add(body);
+
+                    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.85, 0.45), coatMat);
+                    neck.position.set(0, 1.65, 0.78);
+                    neck.rotation.x = 0.45;
+                    group.add(neck);
+
+                    const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.38, 0.72), coatMat);
+                    head.position.set(0, 1.98, 1.05);
+                    head.rotation.x = 0.35;
+                    group.add(head);
+
+                    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.04, 0.85, 6), maneMat);
+                    tail.position.set(0, 1.0, -0.95);
+                    tail.rotation.x = 0.25;
+                    group.add(tail);
+
+                    [[-0.28, 0.65], [0.28, 0.65], [-0.28, -0.65], [0.28, -0.65]].forEach(([lx, lz]) => {
+                        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.9, 6), coatMat);
+                        leg.position.set(lx, 0.45, lz);
+                        group.add(leg);
+                    });
+
+                    parent.add(group);
+                    this.horses.push({
+                        group, baseX: s.x, baseZ: s.z,
+                        phase: idx * 1.6, speed: 0.45 + (idx % 2) * 0.15
+                    });
+                });
+            },
+
+            spawnSwans(parent) {
+                const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+                const beakMat = new THREE.MeshStandardMaterial({ color: 0xff7700, roughness: 0.4 });
+
+                Level4Builder.ponds.forEach((pond, pIdx) => {
+                    for (let i = 0; i < 2; i++) {
+                        const group = new THREE.Group();
+                        const body = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), whiteMat);
+                        body.scale.set(0.85, 0.75, 1.35);
+                        body.position.y = 0.22;
+                        group.add(body);
+
+                        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.55, 8), whiteMat);
+                        neck.position.set(0, 0.52, 0.35);
+                        neck.rotation.x = 0.2;
+                        group.add(neck);
+
+                        const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), whiteMat);
+                        head.position.set(0, 0.78, 0.42);
+                        group.add(head);
+
+                        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.14, 6), beakMat);
+                        beak.rotation.x = Math.PI / 2;
+                        beak.position.set(0, 0.76, 0.54);
+                        group.add(beak);
+
+                        parent.add(group);
+                        this.swans.push({
+                            group, pondX: pond.x, pondZ: pond.z,
+                            orbitRadius: 2.2 + i * 1.1,
+                            phase: pIdx * 2.0 + i * Math.PI,
+                            speed: 0.55 + i * 0.15
+                        });
+                    }
+                });
+            },
+
+            spawnVillagers(parent) {
+                const spots = [
+                    { x: -10, z: 8, coat: 0x00a8ff, hat: 0xffc312 },
+                    { x: 11, z: 2, coat: 0xff3f34, hat: 0x0be881 },
+                    { x: -11, z: -12, coat: 0x9c88ff, hat: 0xff9f1a },
+                    { x: 10, z: -16, coat: 0x05c46b, hat: 0xf53b57 }
+                ];
+                spots.forEach((s, idx) => this.createVillager(parent, s.x, TerrainSystem.getHeight(s.x, s.z), s.z, s.coat, s.hat, idx, 2.2));
+            },
+
+            spawnTreeTopVillagers(parent) {
+                const spots = [
+                    { x: -12, y: 10, z: 10, coat: 0x00a8ff, hat: 0xffc312 },
+                    { x: 15, y: 11.5, z: -4, coat: 0xff3f34, hat: 0x0be881 },
+                    { x: -10, y: 13, z: -16, coat: 0x9c88ff, hat: 0xff9f1a }
+                ];
+                spots.forEach((s, idx) => this.createVillager(parent, s.x, s.y, s.z, s.coat, s.hat, idx, 1.4));
+            },
+
+            spawnMarketVillagers(parent) {
+                const spots = [
+                    { x: -9, z: 10, coat: 0x8e44ad, hat: 0xf1c40f },
+                    { x: 9, z: 10, coat: 0xc0392b, hat: 0xecf0f1 },
+                    { x: -10, z: -10, coat: 0x2980b9, hat: 0xe67e22 },
+                    { x: 10, z: -10, coat: 0x27ae60, hat: 0xf39c12 },
+                    { x: 0, z: 18, coat: 0xd35400, hat: 0x34495e },
+                    { x: -5, z: 4, coat: 0x16a085, hat: 0xf1c40f },
+                    { x: 6, z: -3, coat: 0xe74c3c, hat: 0x2c3e50 },
+                    { x: -15, z: 18, coat: 0x2ecc71, hat: 0x8e44ad },
+                    { x: 15, z: 18, coat: 0x3498db, hat: 0xe74c3c },
+                    { x: -16, z: -6, coat: 0xf39c12, hat: 0x1abc9c },
+                    { x: 16, z: -6, coat: 0x9b59b6, hat: 0xecf0f1 },
+                    { x: -4, z: -22, coat: 0x34495e, hat: 0xe67e22 },
+                    { x: 4, z: -22, coat: 0xc0392b, hat: 0xf1c40f },
+                    { x: -21, z: 2, coat: 0x1abc9c, hat: 0x2c3e50 },
+                    { x: 21, z: 2, coat: 0xe67e22, hat: 0x8e44ad }
+                ];
+                spots.forEach((s, idx) => this.createVillager(parent, s.x, 0, s.z, s.coat, s.hat, idx, 1.8));
+            },
+
+            createVillager(parent, x, y, z, coat, hat, idx, walkRadius) {
+                const group = new THREE.Group();
+                group.position.set(x, y, z);
+
+                const body = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.28, 0.36, 0.95, 10),
+                    new THREE.MeshStandardMaterial({ color: coat, roughness: 0.8 })
+                );
+                body.position.y = 0.75;
+                body.castShadow = true;
+                group.add(body);
+
+                const head = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.26, 12, 12),
+                    new THREE.MeshStandardMaterial({ color: 0xffd5b8, roughness: 0.6 })
+                );
+                head.position.y = 1.45;
+                head.castShadow = true;
+                group.add(head);
+
+                const brim = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.42, 0.42, 0.06, 12),
+                    new THREE.MeshStandardMaterial({ color: hat, roughness: 0.9 })
+                );
+                brim.position.y = 1.64;
+                group.add(brim);
+
+                const crown = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.26, 0.38, 10),
+                    new THREE.MeshStandardMaterial({ color: hat, roughness: 0.9 })
+                );
+                crown.position.y = 1.84;
+                group.add(crown);
+
+                const arm = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.06, 0.05, 0.5, 8),
+                    new THREE.MeshStandardMaterial({ color: coat, roughness: 0.8 })
+                );
+                arm.position.set(0.36, 1.05, 0);
+                group.add(arm);
+
+                parent.add(group);
+                this.villagers.push({
+                    group, arm, baseX: x, baseY: y, baseZ: z,
+                    phase: idx * 1.7, walkRadius
+                });
+            },
+
+            spawnMonkeys(parent) {
+                const spots = [
+                    { x: 12, y: 10.5, z: 9 },
+                    { x: -16, y: 11.5, z: -3 },
+                    { x: 10, y: 13.5, z: -15 },
+                    { x: 0, y: 14.5, z: -24 }
+                ];
+                const furMat = new THREE.MeshStandardMaterial({ color: 0x7c4a24, roughness: 0.8 });
+                const faceMat = new THREE.MeshStandardMaterial({ color: 0xe6b89c, roughness: 0.7 });
+
+                spots.forEach((s, idx) => {
+                    const group = new THREE.Group();
+                    group.position.set(s.x, s.y, s.z);
+
+                    const body = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), furMat);
+                    body.scale.set(0.9, 1.2, 0.85);
+                    body.position.y = 0.45;
+                    group.add(body);
+
+                    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), furMat);
+                    head.position.y = 0.88;
+                    group.add(head);
+
+                    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), faceMat);
+                    snout.position.set(0, 0.84, 0.18);
+                    group.add(snout);
+
+                    [-0.22, 0.22].forEach(ex => {
+                        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), faceMat);
+                        ear.position.set(ex, 0.9, 0);
+                        group.add(ear);
+                    });
+
+                    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.65, 6), furMat);
+                    tail.position.set(0, 0.55, -0.32);
+                    tail.rotation.x = -0.7;
+                    group.add(tail);
+
+                    parent.add(group);
+                    this.monkeys.push({
+                        group, baseX: s.x, baseY: s.y, baseZ: s.z,
+                        phase: idx * 1.4
+                    });
+                });
+            },
+
+            spawnParrots(parent) {
+                const parrotColors = [0xff2e2e, 0x00b4ff, 0xffd000, 0x2ed573, 0xff6b81];
+                for (let i = 0; i < 8; i++) {
+                    const group = new THREE.Group();
+                    const col = parrotColors[i % parrotColors.length];
+                    const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.45 });
+                    const beakMat = new THREE.MeshStandardMaterial({ color: 0xffa502, roughness: 0.4 });
+
+                    const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), mat);
+                    body.scale.set(0.85, 0.9, 1.5);
+                    group.add(body);
+
+                    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.18, 6), beakMat);
+                    beak.rotation.x = Math.PI / 2;
+                    beak.position.set(0, 0.04, 0.34);
+                    group.add(beak);
+
+                    const wingGeo = new THREE.BoxGeometry(0.55, 0.04, 0.22);
+                    const leftWing = new THREE.Mesh(wingGeo, mat);
+                    leftWing.position.set(-0.28, 0.05, 0);
+                    group.add(leftWing);
+
+                    const rightWing = new THREE.Mesh(wingGeo, mat);
+                    rightWing.position.set(0.28, 0.05, 0);
+                    group.add(rightWing);
+
+                    parent.add(group);
+                    this.parrots.push({
+                        group, leftWing, rightWing,
+                        orbitRadius: 10 + (i % 4) * 5.5,
+                        height: 15 + (i % 3) * 2.5,
+                        speed: 0.45 + (i % 3) * 0.14,
+                        phase: (i / 8) * Math.PI * 2
+                    });
+                }
+            },
+
+            spawnBirds(parent) {
+                const birdColors = [0x3b82f6, 0xef4444, 0xf59e0b, 0x10b981];
+                for (let i = 0; i < 8; i++) {
+                    const group = new THREE.Group();
+                    const col = birdColors[i % birdColors.length];
+                    const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 });
+
+                    const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), mat);
+                    body.scale.set(0.8, 0.8, 1.5);
+                    group.add(body);
+
+                    const wingGeo = new THREE.BoxGeometry(0.45, 0.03, 0.18);
+                    const leftWing = new THREE.Mesh(wingGeo, mat);
+                    leftWing.position.set(-0.24, 0.04, 0);
+                    group.add(leftWing);
+
+                    const rightWing = new THREE.Mesh(wingGeo, mat);
+                    rightWing.position.set(0.24, 0.04, 0);
+                    group.add(rightWing);
+
+                    parent.add(group);
+                    this.birds.push({
+                        group, leftWing, rightWing,
+                        orbitRadius: 14 + (i % 4) * 7,
+                        height: 9 + (i % 3) * 3,
+                        speed: 0.35 + (i % 3) * 0.12,
+                        phase: (i / 8) * Math.PI * 2
+                    });
+                }
+            },
+
+            spawnButterflies(parent) {
+                const colors = [0xff6b9d, 0xffcc33, 0x55efc4, 0xa29bfe, 0xff9f43];
+                for (let i = 0; i < 14; i++) {
+                    const group = new THREE.Group();
+                    const mat = new THREE.MeshBasicMaterial({
+                        color: colors[i % colors.length], side: THREE.DoubleSide
+                    });
+                    const wingGeo = new THREE.PlaneGeometry(0.24, 0.28);
+
+                    const leftWing = new THREE.Mesh(wingGeo, mat);
+                    leftWing.position.x = -0.12;
+                    leftWing.rotation.x = Math.PI / 2;
+                    group.add(leftWing);
+
+                    const rightWing = new THREE.Mesh(wingGeo, mat);
+                    rightWing.position.x = 0.12;
+                    rightWing.rotation.x = Math.PI / 2;
+                    group.add(rightWing);
+
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = 6 + Math.random() * 24;
+                    const bx = Math.cos(angle) * dist;
+                    const bz = Math.sin(angle) * dist;
+                    const by = GameState.currentLevel === 2
+                        ? (11 + Math.random() * 4)
+                        : (TerrainSystem.getHeight(bx, bz) + 1.4 + Math.random() * 2.0);
+
+                    group.position.set(bx, by, bz);
+                    parent.add(group);
+                    this.butterflies.push({
+                        group, leftWing, rightWing,
+                        baseX: bx, baseY: by, baseZ: bz,
+                        phase: Math.random() * Math.PI * 2,
+                        speed: 1.2 + Math.random() * 0.8
+                    });
+                }
+            },
+
+            spawnLadybugs(parent) {
+                const redMat = new THREE.MeshStandardMaterial({ color: 0xff1e1e, roughness: 0.35 });
+                const blackMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.6 });
+
+                for (let i = 0; i < 10; i++) {
+                    const group = new THREE.Group();
+                    const shell = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.18, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
+                        redMat
+                    );
+                    group.add(shell);
+
+                    [[-0.07, 0.13, 0.04], [0.07, 0.13, -0.04], [0, 0.16, -0.07]].forEach(([sx, sy, sz]) => {
+                        const spot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), blackMat);
+                        spot.position.set(sx, sy, sz);
+                        group.add(spot);
+                    });
+
+                    const head = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), blackMat);
+                    head.position.set(0, 0.05, 0.16);
+                    group.add(head);
+
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = 5 + Math.random() * 24;
+                    const lx = Math.cos(angle) * dist;
+                    const lz = Math.sin(angle) * dist;
+                    group.position.set(lx, TerrainSystem.getHeight(lx, lz) + 0.04, lz);
+                    parent.add(group);
+
+                    this.ladybugs.push({
+                        group, baseX: lx, baseZ: lz,
+                        phase: Math.random() * Math.PI * 2,
+                        speed: 0.8 + Math.random() * 0.6
+                    });
+                }
+            },
+
+            spawnCaterpillars(parent) {
+                const segMat1 = new THREE.MeshStandardMaterial({ color: 0x55b83c, roughness: 0.6 });
+                const segMat2 = new THREE.MeshStandardMaterial({ color: 0x8be04e, roughness: 0.6 });
+
+                for (let i = 0; i < 8; i++) {
+                    const group = new THREE.Group();
+                    const segments = [];
+                    for (let s = 0; s < 5; s++) {
+                        const seg = new THREE.Mesh(
+                            new THREE.SphereGeometry(0.11 - s * 0.008, 8, 8),
+                            s % 2 === 0 ? segMat1 : segMat2
+                        );
+                        seg.position.set(0, 0.1, -s * 0.16);
+                        group.add(seg);
+                        segments.push(seg);
+                    }
+
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = 6 + Math.random() * 22;
+                    const cx = Math.cos(angle) * dist;
+                    const cz = Math.sin(angle) * dist;
+                    group.position.set(cx, TerrainSystem.getHeight(cx, cz), cz);
+                    parent.add(group);
+
+                    this.caterpillars.push({
+                        group, segments, baseX: cx, baseZ: cz,
+                        phase: Math.random() * Math.PI * 2,
+                        speed: 0.6 + Math.random() * 0.4
+                    });
+                }
+            },
+
+            update(elapsed) {
+                for (const gb of this.gummyBears) {
+                    const t = elapsed * 1.4 + gb.phase;
+                    const gx = gb.baseX + Math.cos(t * 0.5) * 1.6;
+                    const gz = gb.baseZ + Math.sin(t * 0.5) * 1.6;
+                    gb.group.position.set(gx, Math.abs(Math.sin(t * 2.5)) * 0.25, gz);
+                    gb.group.rotation.y = -t * 0.5;
+                }
+
+                for (const hm of this.hoppingMarshmallows) {
+                    const t = elapsed * 3.2 + hm.phase;
+                    const hop = Math.abs(Math.sin(t)) * 0.75;
+                    hm.group.position.set(
+                        hm.baseX + Math.cos(t * 0.3) * 0.9,
+                        0.35 + hop,
+                        hm.baseZ + Math.sin(t * 0.3) * 0.9
+                    );
+                    hm.group.rotation.y = -t * 0.3;
+                }
+
+                for (const v of this.villagers) {
+                    const t = elapsed * 0.45 + v.phase;
+                    const nx = v.baseX + Math.cos(t) * v.walkRadius;
+                    const nz = v.baseZ + Math.sin(t) * v.walkRadius;
+                    const ny = GameState.currentLevel === 2 ? v.baseY : TerrainSystem.getHeight(nx, nz);
+                    v.group.position.set(nx, ny, nz);
+                    v.group.rotation.y = -t;
+                    v.arm.rotation.z = Math.sin(elapsed * 4 + v.phase) * 0.45 - 0.5;
+                }
+
+                for (const f of this.foxes) {
+                    const t = elapsed * f.speed + f.phase;
+                    const fx = f.baseX + Math.cos(t) * f.rx;
+                    const fz = f.baseZ + Math.sin(t) * f.rz;
+                    f.group.position.set(fx, 0, fz);
+                    f.group.rotation.y = Math.atan2(-Math.sin(t) * f.rx, Math.cos(t) * f.rz);
+                }
+
+                for (const h of this.horses) {
+                    const t = elapsed * h.speed + h.phase;
+                    const hx = h.baseX + Math.cos(t) * 2.4;
+                    const hz = h.baseZ + Math.sin(t) * 2.4;
+                    h.group.position.set(hx, Math.abs(Math.sin(t * 4)) * 0.08, hz);
+                    h.group.rotation.y = -t;
+                }
+
+                for (const sw of this.swans) {
+                    const t = elapsed * sw.speed + sw.phase;
+                    const sx = sw.pondX + Math.cos(t) * sw.orbitRadius;
+                    const sz = sw.pondZ + Math.sin(t) * sw.orbitRadius;
+                    sw.group.position.set(sx, 0.08, sz);
+                    sw.group.rotation.y = -t;
+                }
+
+                for (const m of this.monkeys) {
+                    const t = elapsed * 1.8 + m.phase;
+                    const hop = Math.abs(Math.sin(t)) * 0.45;
+                    m.group.position.set(
+                        m.baseX + Math.cos(t * 0.4) * 1.2,
+                        m.baseY + hop,
+                        m.baseZ + Math.sin(t * 0.4) * 1.2
+                    );
+                    m.group.rotation.y = -t * 0.4;
+                }
+
+                for (const p of this.parrots) {
+                    const t = elapsed * p.speed + p.phase;
+                    const px = Math.cos(t) * p.orbitRadius;
+                    const pz = Math.sin(t) * p.orbitRadius;
+                    p.group.position.set(px, p.height + Math.sin(elapsed * 2.0 + p.phase) * 0.9, pz);
+                    p.group.rotation.y = -t;
+                    const flap = Math.sin(elapsed * 14 + p.phase) * 0.6;
+                    p.leftWing.rotation.z = flap;
+                    p.rightWing.rotation.z = -flap;
+                }
+
+                for (const b of this.birds) {
+                    const t = elapsed * b.speed + b.phase;
+                    const bx = Math.cos(t) * b.orbitRadius;
+                    const bz = Math.sin(t) * b.orbitRadius;
+                    b.group.position.set(bx, b.height + Math.sin(elapsed * 1.5 + b.phase) * 0.8, bz);
+                    b.group.rotation.y = -t;
+                    const flap = Math.sin(elapsed * 12 + b.phase) * 0.55;
+                    b.leftWing.rotation.z = flap;
+                    b.rightWing.rotation.z = -flap;
+                }
+
+                for (const bf of this.butterflies) {
+                    const t = elapsed * bf.speed + bf.phase;
+                    bf.group.position.set(
+                        bf.baseX + Math.sin(t) * 1.6,
+                        bf.baseY + Math.sin(t * 2.1) * 0.45,
+                        bf.baseZ + Math.cos(t * 0.8) * 1.6
+                    );
+                    bf.group.rotation.y = t;
+                    const flap = Math.sin(elapsed * 16 + bf.phase) * 0.75;
+                    bf.leftWing.rotation.y = flap;
+                    bf.rightWing.rotation.y = -flap;
+                }
+
+                for (const lb of this.ladybugs) {
+                    const t = elapsed * lb.speed + lb.phase;
+                    const lx = lb.baseX + Math.cos(t) * 1.2;
+                    const lz = lb.baseZ + Math.sin(t) * 1.2;
+                    lb.group.position.set(lx, TerrainSystem.getHeight(lx, lz) + 0.04, lz);
+                    lb.group.rotation.y = -t;
+                }
+
+                for (const cp of this.caterpillars) {
+                    const t = elapsed * cp.speed + cp.phase;
+                    const cx = cp.baseX + Math.sin(t) * 1.4;
+                    const cz = cp.baseZ + Math.cos(t) * 1.4;
+                    cp.group.position.set(cx, TerrainSystem.getHeight(cx, cz), cz);
+                    cp.group.rotation.y = Math.atan2(Math.cos(t), -Math.sin(t));
+                    cp.segments.forEach((seg, idx) => {
+                        seg.position.y = 0.1 + Math.max(0, Math.sin(elapsed * 5 + cp.phase - idx * 0.7)) * 0.08;
+                    });
+                }
+            }
+        };
+
+        // ==========================================
+        // 12. LEVEL MANAGER, LEVELS MODAL & VICTORY MODAL
+        // ==========================================
+        const LEVEL_DEFINITIONS = [
+            { num: 1, name: 'Level 1: Fairy Village', gems: 7 },
+            { num: 2, name: 'Level 2: Treetop Forest', gems: 7 },
+            { num: 3, name: 'Level 3: Medieval Market', gems: 14 },
+            { num: 4, name: 'Level 4: Royal Gardens', gems: 17 },
+            { num: 5, name: 'Level 5: Candy Kingdom', gems: 14 }
+        ];
+
+        const VictoryModal = {
+            modalEl: null,
+            nextBtn: null,
+            stayBtn: null,
+            subEl: null,
+
+            init() {
+                this.modalEl = document.getElementById('victory-modal');
+                this.nextBtn = document.getElementById('victory-next-btn');
+                this.stayBtn = document.getElementById('victory-stay-btn');
+                this.subEl = document.getElementById('victory-modal-sub');
+
+                this.nextBtn.addEventListener('click', () => {
+                    AudioSystem.unlock();
+                    const nextLvl = GameState.currentLevel < LEVEL_DEFINITIONS.length
+                        ? GameState.currentLevel + 1
+                        : 1;
+                    this.close();
+                    LevelManager.loadLevel(nextLvl, true);
+                });
+
+                this.stayBtn.addEventListener('click', () => {
+                    this.close();
+                });
+
+                this.modalEl.addEventListener('click', (e) => {
+                    if (e.target === this.modalEl) this.close();
+                });
+            },
+
+            open() {
+                const hasNext = GameState.currentLevel < LEVEL_DEFINITIONS.length;
+                this.nextBtn.textContent = hasNext ? 'Next Level ▸' : 'Play Again (Level 1) ▸';
+                this.subEl.textContent = hasNext
+                    ? `Level ${GameState.currentLevel} complete! Ready for Level ${GameState.currentLevel + 1}?`
+                    : 'You have restored every rainbow across all 5 worlds!';
+                GameState.victoryModalOpen = true;
+                this.modalEl.classList.add('open');
+            },
+
+            close() {
+                GameState.victoryModalOpen = false;
+                this.modalEl.classList.remove('open');
+            }
+        };
+
+        const LevelsModal = {
+            modalEl: null,
+            listEl: null,
+
+            init() {
+                this.modalEl = document.getElementById('levels-modal');
+                this.listEl = document.getElementById('levels-list');
+                const closeBtn = document.getElementById('levels-close-btn');
+
+                closeBtn.addEventListener('click', () => this.close());
+                this.modalEl.addEventListener('click', (e) => {
+                    if (e.target === this.modalEl) this.close();
+                });
+            },
+
+            isUnlocked(levelNum) {
+                if (levelNum === 1) return true;
+                return GameState.completedLevels.includes(levelNum - 1);
+            },
+
+            open() {
+                this.render();
+                GameState.levelsModalOpen = true;
+                this.modalEl.classList.add('open');
+            },
+
+            close() {
+                GameState.levelsModalOpen = false;
+                this.modalEl.classList.remove('open');
+            },
+
+            render() {
+                this.listEl.innerHTML = '';
+                LEVEL_DEFINITIONS.forEach((lvl) => {
+                    const unlocked = this.isUnlocked(lvl.num);
+                    const completed = GameState.completedLevels.includes(lvl.num);
+                    const isCurrent = GameState.currentLevel === lvl.num;
+
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `level-item-btn${isCurrent ? ' active' : ''}`;
+                    btn.disabled = !unlocked;
+
+                    const info = document.createElement('div');
+                    info.className = 'level-item-info';
+
+                    const nameEl = document.createElement('span');
+                    nameEl.className = 'level-item-name';
+                    nameEl.textContent = lvl.name;
+
+                    const subEl = document.createElement('span');
+                    subEl.className = 'level-item-sub';
+                    subEl.textContent = unlocked
+                        ? `${lvl.gems} Rainbow Gems`
+                        : `Complete Level ${lvl.num - 1} to unlock`;
+
+                    info.appendChild(nameEl);
+                    info.appendChild(subEl);
+
+                    const badge = document.createElement('span');
+                    if (!unlocked) {
+                        badge.className = 'level-badge locked';
+                        badge.textContent = '🔒 Locked';
+                    } else if (completed) {
+                        badge.className = 'level-badge completed';
+                        badge.textContent = '✅ Done';
+                    } else if (isCurrent) {
+                        badge.className = 'level-badge unlocked';
+                        badge.textContent = '▶ Playing';
+                    } else {
+                        badge.className = 'level-badge unlocked';
+                        badge.textContent = '▶ Play';
+                    }
+
+                    btn.appendChild(info);
+                    btn.appendChild(badge);
+
+                    if (unlocked) {
+                        btn.addEventListener('click', () => {
+                            AudioSystem.unlock();
+                            this.close();
+                            LevelManager.loadLevel(lvl.num, true);
+                        });
+                    }
+
+                    this.listEl.appendChild(btn);
+                });
+            }
+        };
+
+        const LevelManager = {
+            levelGroup: null,
+
+            init(scene) {
+                this.levelGroup = new THREE.Group();
+                scene.add(this.levelGroup);
+            },
+
+            loadLevel(levelNum, resetGems = true) {
+                VictoryModal.close();
+                GameState.currentLevel = levelNum;
+                GameState.totalGems = levelNum === 4 ? 17 : (levelNum === 3 || levelNum === 5 ? 14 : 7);
+                if (resetGems) {
+                    GameState.collectedColors = [];
+                    GameState.rainbowComplete = false;
+                }
+
+                this.levelGroup.clear();
+                SpatialRegistry.clear();
+                CollisionSystem.clear();
+
+                if (levelNum === 1) {
+                    TerrainSystem.build(this.levelGroup);
+                    VillageBuilder.buildAll(this.levelGroup);
+                    PlayerController.setSpawn(0, TerrainSystem.getHeight(0, 14), 14);
+                    GameState.toastMessage = 'Level 1: Fairy Village';
+                } else if (levelNum === 2) {
+                    Level2Builder.buildAll(this.levelGroup);
+                    PlayerController.setSpawn(0, 9.2, 15);
+                    GameState.toastMessage = 'Level 2: Treetop Forest Village';
+                } else if (levelNum === 3) {
+                    Level3Builder.buildAll(this.levelGroup);
+                    PlayerController.setSpawn(0, 0, 16);
+                    GameState.toastMessage = 'Level 3: Medieval Town Market (14 Gems!)';
+                } else if (levelNum === 4) {
+                    Level4Builder.buildAll(this.levelGroup);
+                    PlayerController.setSpawn(0, 0, 11);
+                    GameState.toastMessage = 'Level 4: Royal Castle Gardens (17 Gems!)';
+                } else {
+                    Level5Builder.buildAll(this.levelGroup);
+                    PlayerController.setSpawn(0, 0, 12);
+                    GameState.toastMessage = 'Level 5: Enchanted Candy Kingdom (14 Gems!)';
+                }
+
+                RainbowQuestSystem.init(this.levelGroup);
+                CritterAndNPCSystem.init(this.levelGroup);
+                AutoSaveSystem.save();
+            }
+        };
+
+        // ==========================================
+        // 13. PHASER 3 HUD, DROPDOWN MENU & TOUCH CONTROLS
+        // ==========================================
+        class HUDScene extends Phaser.Scene {
+            constructor() { super({ key: 'HUDScene' }); }
+
+            create() {
+                this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE,SHIFT');
+                this.joystickPointerId = null;
+                this.lookPointerId = null;
+                this.lastLookX = 0;
+                this.lastLookY = 0;
+                this.touchSprint = false;
+
+                this.createUI();
+                this.setupTouchAndMouse();
+                this.scale.on('resize', this.resizeUI, this);
+            }
+
+            createUI() {
+                const w = this.scale.width;
+                const h = this.scale.height;
+
+                this.titleText = this.add.text(18, 14, 'RAINBOW MAKER', {
+                    fontFamily: 'Georgia, serif', fontSize: '20px', fontStyle: 'bold',
+                    color: '#fff4d2', stroke: '#2c1e12', strokeThickness: 4
+                });
+
+                this.levelText = this.add.text(18, 38, 'Level 1: Fairy Village', {
+                    fontFamily: 'Georgia, serif', fontSize: '13px',
+                    color: '#d8f3dc', stroke: '#2c1e12', strokeThickness: 3
+                });
+
+                this.gemText = this.add.text(18, 56, 'Rainbow Gems: 0 / 7', {
+                    fontFamily: 'Georgia, serif', fontSize: '15px',
+                    color: '#ffd700', stroke: '#2c1e12', strokeThickness: 3
+                });
+
+                this.toastText = this.add.text(w / 2, 82, '', {
+                    fontFamily: 'Georgia, serif', fontSize: '15px', color: '#ffffff',
+                    backgroundColor: 'rgba(30, 22, 15, 0.85)', padding: { x: 14, y: 8 }
+                }).setOrigin(0.5).setAlpha(0);
+
+                // Virtual Joystick
+                this.joyBaseX = 95;
+                this.joyBaseY = h - 95;
+                this.joyRadius = 52;
+                this.joyBase = this.add.circle(this.joyBaseX, this.joyBaseY, this.joyRadius, 0x1e160f, 0.45)
+                    .setStrokeStyle(2, 0xffd28e, 0.7);
+                this.joyThumb = this.add.circle(this.joyBaseX, this.joyBaseY, 24, 0xffd28e, 0.8);
+
+                // Action Buttons
+                this.btnJump = this.createButton(w - 75, h - 85, 32, 'JUMP', () => { GameState.jumpRequested = true; });
+                this.btnSprint = this.createButton(w - 150, h - 65, 26, 'RUN', () => {
+                    this.touchSprint = !this.touchSprint;
+                    GameState.isSprinting = this.touchSprint;
+                    this.btnSprint.circle.setFillStyle(this.touchSprint ? 0xd4af37 : 0x1e160f, 0.65);
+                });
+
+                // Dropdown Menu Toggle Button
+                this.menuBtnBg = this.add.rectangle(w - 72, 30, 116, 36, 0x1e160f, 0.78)
+                    .setStrokeStyle(2, 0xffd28e, 0.9).setInteractive({ useHandCursor: true });
+                this.menuBtnLabel = this.add.text(w - 72, 30, 'MENU ▼', {
+                    fontFamily: 'Georgia, serif', fontSize: '13px', fontStyle: 'bold', color: '#fff4d2'
+                }).setOrigin(0.5);
+                this.menuBtnBg.on('pointerdown', (p) => {
+                    if (p.event) p.event.stopPropagation();
+                    this.toggleDropdown();
+                });
+
+                // Dropdown Panel (6 items)
+                this.dropdownContainer = this.add.container(w - 190, 54).setVisible(false);
+                const panelBg = this.add.rectangle(90, 112, 180, 224, 0x1e160f, 0.92)
+                    .setStrokeStyle(2, 0xffd28e, 0.85);
+                this.dropdownContainer.add(panelBg);
+
+                this.menuItems = [];
+                const addMenuItem = (yOffset, label, onClick) => {
+                    const bg = this.add.rectangle(90, yOffset, 164, 30, 0x2f2217, 0.9)
+                        .setStrokeStyle(1, 0xffd28e, 0.4).setInteractive({ useHandCursor: true });
+                    const txt = this.add.text(90, yOffset, label, {
+                        fontFamily: 'Georgia, serif', fontSize: '12px', color: '#fff4d2'
+                    }).setOrigin(0.5);
+                    bg.on('pointerdown', (p) => {
+                        if (p.event) p.event.stopPropagation();
+                        onClick(txt);
+                    });
+                    this.dropdownContainer.add([bg, txt]);
+                    return txt;
+                };
+
+                this.txtMusic = addMenuItem(24, `Music: ${GameState.musicOn ? 'ON' : 'OFF'}`, (txt) => {
+                    AudioSystem.unlock();
+                    GameState.musicOn = !GameState.musicOn;
+                    txt.setText(`Music: ${GameState.musicOn ? 'ON' : 'OFF'}`);
+                    AutoSaveSystem.save();
+                });
+
+                this.txtTime = addMenuItem(60, `Time: ${GameState.timeOfDay === 'golden' ? 'DAY' : 'NIGHT'}`, (txt) => {
+                    GameApp.toggleTimeOfDay();
+                    txt.setText(`Time: ${GameState.timeOfDay === 'golden' ? 'DAY' : 'NIGHT'}`);
+                    AutoSaveSystem.save();
+                });
+
+                this.txtLamp = addMenuItem(96, `Lamp: ${GameState.lanternOn ? 'ON' : 'OFF'}`, (txt) => {
+                    GameState.lanternOn = !GameState.lanternOn;
+                    txt.setText(`Lamp: ${GameState.lanternOn ? 'ON' : 'OFF'}`);
+                    AutoSaveSystem.save();
+                });
+
+                addMenuItem(132, 'Levels ▸', () => {
+                    this.toggleDropdown(false);
+                    LevelsModal.open();
+                });
+
+                addMenuItem(168, 'Reset Auto-Save', () => {
+                    this.toggleDropdown(false);
+                    AutoSaveSystem.clear();
+                    GameState.completedLevels = [];
+                    LevelManager.loadLevel(1, true);
+                    GameState.toastMessage = 'Progress Reset!';
+                });
+
+                const sensLevels = [0.4, 0.65, 0.85, 1.0, 1.25];
+                this.txtSensitivity = addMenuItem(204, `Sensitivity: ${Math.round(GameState.sensitivity * 100)}%`, (txt) => {
+                    const curIdx = sensLevels.findIndex(v => Math.abs(v - GameState.sensitivity) < 0.05);
+                    const nextIdx = (curIdx + 1) % sensLevels.length;
+                    GameState.sensitivity = sensLevels[nextIdx];
+                    txt.setText(`Sensitivity: ${Math.round(GameState.sensitivity * 100)}%`);
+                    AutoSaveSystem.save();
+                });
+            }
+
+            toggleDropdown(forceState) {
+                GameState.menuOpen = forceState !== undefined ? forceState : !GameState.menuOpen;
+                this.dropdownContainer.setVisible(GameState.menuOpen);
+                this.menuBtnLabel.setText(GameState.menuOpen ? 'MENU ▲' : 'MENU ▼');
+            }
+
+            createButton(x, y, radius, text, callback) {
+                const circle = this.add.circle(x, y, radius, 0x1e160f, 0.55)
+                    .setStrokeStyle(2, 0xffd28e, 0.8).setInteractive({ useHandCursor: true });
+                const label = this.add.text(x, y, text, {
+                    fontFamily: 'Georgia, serif', fontSize: '12px', fontStyle: 'bold', color: '#fff4d2'
+                }).setOrigin(0.5);
+                circle.on('pointerdown', (p) => {
+                    if (p.event) p.event.stopPropagation();
+                    AudioSystem.unlock();
+                    callback();
+                });
+                return { circle, label };
+            }
+
+            setupTouchAndMouse() {
+                this.input.addPointer(2);
+                this.input.keyboard.on('keydown', () => AudioSystem.unlock());
+
+                this.input.on('pointerdown', (pointer, currentlyOver) => {
+                    AudioSystem.unlock();
+                    if (GameState.levelsModalOpen || GameState.victoryModalOpen) return;
+                    if (currentlyOver && currentlyOver.length > 0) return;
+
+                    if (pointer.x < this.scale.width * 0.4 && pointer.y > this.scale.height * 0.45 && this.joystickPointerId === null) {
+                        this.joystickPointerId = pointer.id;
+                        this.updateJoystick(pointer.x, pointer.y);
+                    } else if (this.lookPointerId === null) {
+                        this.lookPointerId = pointer.id;
+                        this.lastLookX = pointer.x;
+                        this.lastLookY = pointer.y;
+                    }
+                });
+
+                this.input.on('pointermove', (pointer) => {
+                    if (GameState.levelsModalOpen || GameState.victoryModalOpen) return;
+                    if (pointer.id === this.joystickPointerId) {
+                        this.updateJoystick(pointer.x, pointer.y);
+                    } else if (pointer.id === this.lookPointerId) {
+                        const dx = pointer.x - this.lastLookX;
+                        const dy = pointer.y - this.lastLookY;
+                        this.lastLookX = pointer.x;
+                        this.lastLookY = pointer.y;
+                        GameState.yaw -= dx * 0.005 * GameState.sensitivity;
+                        GameState.pitch = Math.max(-0.3, Math.min(1.1, GameState.pitch + dy * 0.004 * GameState.sensitivity));
+                    }
+                });
+
+                this.input.on('pointerup', (pointer) => {
+                    if (pointer.id === this.joystickPointerId) {
+                        this.joystickPointerId = null;
+                        this.joyThumb.setPosition(this.joyBaseX, this.joyBaseY);
+                        GameState.moveX = 0;
+                        GameState.moveY = 0;
+                    }
+                    if (pointer.id === this.lookPointerId) this.lookPointerId = null;
+                });
+            }
+
+            updateJoystick(px, py) {
+                const dx = px - this.joyBaseX, dy = py - this.joyBaseY;
+                const clamped = Math.min(Math.sqrt(dx * dx + dy * dy), this.joyRadius);
+                const angle = Math.atan2(dy, dx);
+                this.joyThumb.setPosition(this.joyBaseX + Math.cos(angle) * clamped, this.joyBaseY + Math.sin(angle) * clamped);
+                GameState.moveX = ((Math.cos(angle) * clamped) / this.joyRadius) * GameState.sensitivity;
+                GameState.moveY = -((Math.sin(angle) * clamped) / this.joyRadius) * GameState.sensitivity;
+            }
+
+            resizeUI(gameSize) {
+                const w = gameSize.width, h = gameSize.height;
+                this.joyBaseX = 95; this.joyBaseY = h - 95;
+                this.joyBase.setPosition(this.joyBaseX, this.joyBaseY);
+                if (this.joystickPointerId === null) this.joyThumb.setPosition(this.joyBaseX, this.joyBaseY);
+                this.btnJump.circle.setPosition(w - 75, h - 85); this.btnJump.label.setPosition(w - 75, h - 85);
+                this.btnSprint.circle.setPosition(w - 150, h - 65); this.btnSprint.label.setPosition(w - 150, h - 65);
+                this.menuBtnBg.setPosition(w - 72, 30);
+                this.menuBtnLabel.setPosition(w - 72, 30);
+                this.dropdownContainer.setPosition(w - 190, 54);
+                this.toastText.setPosition(w / 2, 82);
+            }
+
+            update() {
+                if (GameState.levelsModalOpen || GameState.victoryModalOpen) {
+                    GameState.moveX = 0;
+                    GameState.moveY = 0;
+                    return;
+                }
+                if (this.joystickPointerId === null) {
+                    let kx = 0, ky = 0;
+                    if (this.keys.W.isDown) ky += 1;
+                    if (this.keys.S.isDown) ky -= 1;
+                    if (this.keys.A.isDown) kx -= 1;
+                    if (this.keys.D.isDown) kx += 1;
+                    GameState.moveX = kx;
+                    GameState.moveY = ky;
+                }
+                GameState.isSprinting = this.touchSprint || this.keys.SHIFT.isDown;
+                if (Phaser.Input.Keyboard.JustDown(this.keys.SPACE)) GameState.jumpRequested = true;
+
+                const levelNames = {
+                    1: 'Level 1: Fairy Village',
+                    2: 'Level 2: Treetop Forest',
+                    3: 'Level 3: Medieval Market',
+                    4: 'Level 4: Royal Castle Gardens',
+                    5: 'Level 5: Candy Kingdom'
+                };
+                this.levelText.setText(levelNames[GameState.currentLevel] || 'Level 1: Fairy Village');
+                this.gemText.setText(`Rainbow Gems: ${GameState.collectedColors.length} / ${GameState.totalGems}`);
+                if (GameState.toastMessage) {
+                    this.toastText.setText(GameState.toastMessage).setAlpha(1);
+                    GameState.toastMessage = '';
+                    this.tweens.add({ targets: this.toastText, alpha: 0, delay: 2400, duration: 600 });
+                }
+            }
+        }
+
+        // ==========================================
+        // 14. MAIN APPLICATION BOOTSTRAP
+        // ==========================================
+        const CloudSystem = {
+            clouds: [],
+            init(scene) {
+                this.clouds = [];
+                const cloudMat = new THREE.MeshStandardMaterial({
+                    color: 0xffffff,
+                    roughness: 0.95,
+                    metalness: 0.0
+                });
+
+                for (let i = 0; i < 18; i++) {
+                    const cloudGroup = new THREE.Group();
+                    const puffs = 3 + Math.floor(Math.random() * 4);
+                    for (let p = 0; p < puffs; p++) {
+                        const r = 2.2 + Math.random() * 2.4;
+                        const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), cloudMat);
+                        puff.position.set(
+                            (p - puffs / 2) * 2.4 + (Math.random() - 0.5) * 1.2,
+                            (Math.random() - 0.5) * 0.9,
+                            (Math.random() - 0.5) * 1.6
+                        );
+                        puff.scale.y = 0.65;
+                        cloudGroup.add(puff);
+                    }
+                    cloudGroup.position.set(
+                        (Math.random() - 0.5) * 220,
+                        38 + Math.random() * 18,
+                        (Math.random() - 0.5) * 220
+                    );
+                    cloudGroup.userData = { speed: 1.2 + Math.random() * 1.6 };
+                    scene.add(cloudGroup);
+                    this.clouds.push(cloudGroup);
+                }
+            },
+            update(dt) {
+                for (const c of this.clouds) {
+                    c.position.x += c.userData.speed * dt;
+                    if (c.position.x > 120) {
+                        c.position.x = -120;
+                    }
+                }
+            }
+        };
+
+        const GameApp = {
+            scene: null, camera: null, renderer: null,
+            sunLight: null, hemiLight: null, clock: null,
+
+            init() {
+                try {
+                    this.clock = new THREE.Clock();
+                    this.scene = new THREE.Scene();
+                    this.scene.background = new THREE.Color(0x93ccf0);
+                    this.scene.fog = new THREE.FogExp2(0xc2e2f2, 0.0095);
+
+                    this.camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 250);
+                    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+                    this.renderer.setSize(window.innerWidth, window.innerHeight);
+                    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 3));
+                    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+                    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                    this.renderer.toneMappingExposure = 1.25;
+                    this.renderer.shadowMap.enabled = true;
+                    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                    document.getElementById('three-container').appendChild(this.renderer.domElement);
+
+                    this.hemiLight = new THREE.HemisphereLight(0xfff0c4, 0x2d4c1e, 1.0);
+                    this.scene.add(this.hemiLight);
+
+                    this.sunLight = new THREE.DirectionalLight(0xffd796, 2.6);
+                    this.sunLight.position.set(22, 28, -14);
+                    this.sunLight.castShadow = true;
+                    this.sunLight.shadow.mapSize.set(2048, 2048);
+                    this.sunLight.shadow.bias = -0.0004;
+                    this.sunLight.shadow.camera.left = -35;
+                    this.sunLight.shadow.camera.right = 35;
+                    this.sunLight.shadow.camera.top = 35;
+                    this.sunLight.shadow.camera.bottom = -35;
+                    this.sunLight.shadow.camera.near = 2;
+                    this.sunLight.shadow.camera.far = 90;
+                    this.scene.add(this.sunLight);
+
+                    const fillLight = new THREE.DirectionalLight(0xaad4ff, 0.65);
+                    fillLight.position.set(-18, 12, 20);
+                    this.scene.add(fillLight);
+
+                    CloudSystem.init(this.scene);
+                    PlayerController.init(this.scene);
+                    LevelManager.init(this.scene);
+                    LevelsModal.init();
+                    VictoryModal.init();
+
+                    const saved = AutoSaveSystem.load();
+                    if (saved) {
+                        GameState.completedLevels = Array.isArray(saved.completedLevels) ? saved.completedLevels : [];
+                        GameState.collectedColors = Array.isArray(saved.collectedColors) ? saved.collectedColors : [];
+                        GameState.rainbowComplete = !!saved.rainbowComplete;
+                        GameState.musicOn = saved.musicOn !== undefined ? saved.musicOn : true;
+                        GameState.lanternOn = saved.lanternOn !== undefined ? saved.lanternOn : true;
+                        GameState.sensitivity = saved.sensitivity !== undefined ? saved.sensitivity : 0.65;
+                        if (saved.timeOfDay === 'twilight') {
+                            this.toggleTimeOfDay();
+                        }
+                        LevelManager.loadLevel(saved.currentLevel || 1, false);
+                        if (saved.playerPos) {
+                            PlayerController.setSpawn(saved.playerPos.x, saved.playerPos.y, saved.playerPos.z);
+                        }
+                        GameState.toastMessage = 'Auto-Save Restored!';
+                    } else {
+                        LevelManager.loadLevel(1, true);
+                    }
+
+                    setInterval(() => AutoSaveSystem.save(), 10000);
+
+                    new Phaser.Game({
+                        type: Phaser.AUTO,
+                        parent: 'phaser-container',
+                        transparent: true,
+                        scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.CENTER_BOTH, width: window.innerWidth, height: window.innerHeight },
+                        scene: [HUDScene]
+                    });
+
+                    window.addEventListener('resize', () => {
+                        this.camera.aspect = window.innerWidth / window.innerHeight;
+                        this.camera.updateProjectionMatrix();
+                        this.renderer.setSize(window.innerWidth, window.innerHeight);
+                    });
+
+                    this.animate();
+                } catch (err) {
+                    console.error('Initialization error:', err);
+                }
+            },
+
+            toggleTimeOfDay() {
+                if (GameState.timeOfDay === 'golden') {
+                    GameState.timeOfDay = 'twilight';
+                    this.scene.background.setHex(0x162238);
+                    this.scene.fog.color.setHex(0x162238);
+                    this.sunLight.intensity = 0.7;
+                    this.hemiLight.intensity = 0.45;
+                } else {
+                    GameState.timeOfDay = 'golden';
+                    this.scene.background.setHex(0x93ccf0);
+                    this.scene.fog.color.setHex(0xc2e2f2);
+                    this.sunLight.intensity = 2.6;
+                    this.hemiLight.intensity = 1.0;
+                }
+            },
+
+            animate() {
+                requestAnimationFrame(() => this.animate());
+                const dt = Math.min(this.clock.getDelta(), 0.1);
+                const elapsed = this.clock.getElapsedTime();
+
+                CloudSystem.update(dt);
+                PlayerController.update(dt, this.camera);
+                VillageBuilder.update(elapsed);
+                RainbowQuestSystem.update(dt, elapsed, PlayerController.position);
+                CritterAndNPCSystem.update(elapsed);
+
+                this.renderer.render(this.scene, this.camera);
+            }
+        };
+
+        window.onload = () => {
+            SplashScreen.init();
+            GameApp.init();
+        };
+    </script>
+</body>
+</html>
